@@ -1,0 +1,38 @@
+[
+    {
+        "id": "Farmer",
+        "count": 4
+    },
+    {
+        "id": "Artisan",
+        "count": 4
+    },
+    {
+        "id": "Spearman",
+        "count": 4
+    },
+    {
+        "id": "Slinger",
+        "count": 4
+    },
+    {
+        "id": "Loogan",
+        "count": 4
+    },
+    {
+        "id": "Thief",
+        "count": 4
+    },
+    {
+        "id": "Horseman",
+        "count": 3
+    },
+    {
+        "id": "Swordsman",
+        "count": 3
+    },
+    {
+        "id": "Archer",
+        "count": 3
+    }
+]

@@ -1,0 +1,18 @@
+[
+    {
+        "id": "Villager",
+        "count": 2
+    },
+    {
+        "id": "Militia",
+        "count": 2
+    },
+    {
+        "id": "Seller",
+        "count": 1
+    },
+    {
+        "id": "Laborer",
+        "count": 1
+    }
+]

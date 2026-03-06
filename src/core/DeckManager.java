@@ -1,0 +1,300 @@
+package core;
+
+import model.Card;
+import model.CardTemplate;
+import model.Cost;
+import model.PseudoPlayerTemplate;
+import model.ResourcePool;
+import model.ResourceType;
+import zones.*;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Coordinates the game: bridges {@link TurnManager} (player turns)
+ * and {@link Shop} (the shared market).
+ *
+ * <p>Typical game loop:
+ * <ol>
+ *   <li>Construct with the full template registry and the human player id.
+ *   <li>{@link #drawCards(int)} — draw opening hand
+ *   <li>Player clicks a card → {@link #playCard(Card)} (called by HandView)
+ *   <li>{@link #endTurn()} — discard hand, draw new hand, pass to next player
+ * </ol>
+ */
+public class DeckManager {
+
+    private final GameLogger       logger       = new GameLogger();
+    private final TurnManager      turnManager;
+    private final Shop             shop         = new Shop();
+    private       List<CardTemplate>              landTemplates = new ArrayList<>();
+    private final Map<String, PseudoPlayerTemplate> playerTemplates;
+    private final Map<String, CardTemplate>         cardLibrary;
+
+    /**
+     * Initialise the game with the full template registries.
+     * The human player is created directly from the {@code humanId} template:
+     * hand size, expansion costs, and buy/attack priorities are all read from JSON.
+     *
+     * @param templates  all pseudo-player templates (id → template)
+     * @param library    full card template library (id → template)
+     * @param humanId    id of the template to use for the human player
+     * @throws IllegalArgumentException if {@code humanId} is not in {@code templates}
+     */
+    public DeckManager(Map<String, PseudoPlayerTemplate> templates,
+                       Map<String, CardTemplate> library,
+                       String humanId) {
+        this.playerTemplates = templates;
+        this.cardLibrary     = library;
+
+        PseudoPlayerTemplate humanTmpl = templates.get(humanId);
+        if (humanTmpl == null)
+            throw new IllegalArgumentException(
+                "Unknown human player id \"" + humanId + "\". Available ids: " + templates.keySet());
+
+        PseudoPlayer human = humanTmpl.toPseudoPlayer(true);
+
+        List<Card> deck = new ArrayList<>();
+        if (humanTmpl.deck != null && !humanTmpl.deck.isEmpty())
+            deck.addAll(CardLoader.loadFromRefs(humanTmpl.deck, library));
+        deck.addAll(humanTmpl.buildClanCards(library));
+        if (!deck.isEmpty()) human.setupDeck(deck);
+
+        this.turnManager = new TurnManager(human, logger);
+        this.turnManager.setShop(shop);
+    }
+
+    /** Convenience accessor for the current player. */
+    private PseudoPlayer current() { return turnManager.getCurrentPlayer(); }
+
+    // ── Setup ─────────────────────────────────────────────────────────────────
+
+    public void setupShop(List<Card> shopCards) {
+        shop.setupShop(shopCards);
+        current().setTradingRow(shop.getTradingRow());
+    }
+    public void refillTradingRow() { shop.refillTradingRow(); }
+
+    /** Register available land card templates (loaded from lands.json). */
+    public void setupLands(List<CardTemplate> templates) {
+        this.landTemplates = new ArrayList<>(templates);
+        turnManager.setLandTemplates(this.landTemplates);
+    }
+
+    /**
+     * Create a non-human player from the template registry, build its deck,
+     * register it with the turn manager, and return it.
+     *
+     * @throws IllegalArgumentException if {@code id} is not in the registry
+     */
+    public PseudoPlayer addPlayerById(String id) {
+        PseudoPlayerTemplate tmpl = playerTemplates.get(id);
+        if (tmpl == null)
+            throw new IllegalArgumentException(
+                "Unknown player id \"" + id + "\". Available ids: " + playerTemplates.keySet());
+        PseudoPlayer player = tmpl.toPseudoPlayer(false);
+        List<Card> deck = new ArrayList<>();
+        if (tmpl.deck != null && !tmpl.deck.isEmpty())
+            deck.addAll(CardLoader.loadFromRefs(tmpl.deck, cardLibrary));
+        deck.addAll(tmpl.buildClanCards(cardLibrary));
+        if (!deck.isEmpty()) player.setupDeck(deck);
+        player.setTradingRow(shop.getTradingRow());
+        turnManager.addPlayer(player);
+        return player;
+    }
+
+    /** Register an additional participant with trading row wired in. */
+    public void addPlayer(PseudoPlayer player) {
+        player.setTradingRow(shop.getTradingRow());
+        turnManager.addPlayer(player);
+    }
+
+    // ── Draw ──────────────────────────────────────────────────────────────────
+
+    public List<Card> drawCards(int count) { return current().drawCards(count); }
+
+    // ── Play ──────────────────────────────────────────────────────────────────
+
+    public boolean playCard(Card card) {
+        Map<ResourceType, Integer> before = GameLogger.snapshotPool(current().getPool());
+        boolean played = current().playCard(card);
+        if (played) {
+            turnManager.distributeVulnerabilityTags(card, current());
+            String delta = GameLogger.poolDelta(before, current().getPool());
+            String msg = current().getName() + ": сыграна \"" + card.getName() + "\"";
+            if (!delta.isEmpty()) msg += ", " + delta;
+            logger.log(msg);
+        }
+        return played;
+    }
+
+    public boolean playCardWithBatches(Card card, int batches) {
+        Map<ResourceType, Integer> before = GameLogger.snapshotPool(current().getPool());
+        boolean played = current().playCardWithBatches(card, batches);
+        if (played) {
+            turnManager.distributeVulnerabilityTags(card, current());
+            String delta = GameLogger.poolDelta(before, current().getPool());
+            String msg = current().getName() + ": сыграна \"" + card.getName() + "\"";
+            if (!delta.isEmpty()) msg += ", " + delta;
+            logger.log(msg);
+        }
+        return played;
+    }
+
+    public List<Card> playSelected()      { return current().playSelected(); }
+
+    // ── Discard ───────────────────────────────────────────────────────────────
+
+    public List<Card> discardSelected() { return current().discardSelected(); }
+    public void       discardHand()     { current().discardHand(); }
+
+    // ── Exile ─────────────────────────────────────────────────────────────────
+
+    public List<Card> exileSelected() { return current().exileSelected(); }
+
+    // ── Reshuffle ─────────────────────────────────────────────────────────────
+
+    public void reshuffleDiscard() { current().reshuffleDiscard(); }
+
+    // ── Resource pool ─────────────────────────────────────────────────────────
+
+    public void resetPool() { current().resetPool(); }
+
+    // ── Turn ──────────────────────────────────────────────────────────────────
+
+    /** End the current player's turn and advance to the next (auto-playing AI turns). */
+    public void endTurn() { turnManager.endTurn(); }
+
+    // ── Buy ──────────────────────────────────────────────────────────────────
+
+    /**
+     * Attempt to buy {@code card} from the trading row.
+     * Checks shop availability, then delegates payment and receipt to the current player.
+     * Rolls back if the player cannot complete the purchase.
+     */
+    public boolean buyCard(Card card) {
+        if (!shop.hasCard(card)) return false;
+        shop.removeCard(card);
+        if (!current().buyCard(card)) {
+            shop.getTradingRow().add(card); // rollback
+            return false;
+        }
+        shop.refillTradingRow();
+        logger.log(current().getName() + ": куплена \"" + card.getName() + "\"");
+        return true;
+    }
+
+    // ── Lands ─────────────────────────────────────────────────────────────────
+
+    /**
+     * Pick 2 different random land types and return fresh Card instances to offer.
+     * Returns empty list if fewer than 2 land templates are loaded.
+     */
+    public List<Card> offerLandCards() {
+        if (landTemplates.size() < 2) return new ArrayList<>();
+        List<CardTemplate> shuffled = new ArrayList<>(landTemplates);
+        Collections.shuffle(shuffled);
+        List<Card> offer = new ArrayList<>();
+        offer.add(shuffled.get(0).toCard(0));
+        offer.add(shuffled.get(1).toCard(1));
+        return offer;
+    }
+
+    /**
+     * Buy a land card for the human player.
+     * Deducts the current ATTACK cost; returns false if unaffordable.
+     */
+    public boolean buyLand(Card land) {
+        PseudoPlayer human = getHumanPlayer();
+        int cost = human.getLandPurchaseCost();
+        Cost attackCost = new Cost(Map.of(ResourceType.ATTACK, cost));
+        if (!human.getPool().canAfford(attackCost)) return false;
+        human.getPool().deduct(attackCost);
+        human.addLandCard(land);
+        human.incrementLandCost();
+        logger.log(human.getName() + ": куплена земля \"" + land.getName() + "\" за " + cost + " Атаки");
+        return true;
+    }
+
+    public int     getLandPurchaseCost() { return getHumanPlayer().getLandPurchaseCost(); }
+    public int     getLandCount()        { return getHumanPlayer().getLandCount(); }
+    public boolean checkWin()            { return getHumanPlayer().getLandCount() >= 5; }
+
+    public int getExpansionCost() { return getHumanPlayer().getExpansionCost(); }
+
+    /**
+     * Human player spends {@code attackAmount} ATTACK against {@code target}.
+     * Target's DEFENSE absorbs as much as possible; remainder reduces HP.
+     */
+    public void attackPlayer(PseudoPlayer target, int attackAmount) {
+        if (attackAmount <= 0) return;
+        getHumanPlayer().getPool().add(ResourceType.ATTACK, -attackAmount);
+        int defense  = target.getPool().get(ResourceType.DEFENSE);
+        int absorbed = Math.min(attackAmount, defense);
+        target.getPool().add(ResourceType.DEFENSE, -absorbed);
+        int damage = attackAmount - absorbed;
+        target.setHitPoints(target.getHitPoints() - damage);
+        logger.log(getHumanPlayer().getName() + ": атака на " + target.getName()
+            + " — " + attackAmount + " Атаки"
+            + (damage > 0 ? ", урон: " + damage : ""));
+    }
+
+    /**
+     * Human player spends {@code theftAmount} THEFT against {@code target}.
+     * Target's DEFENSE absorbs as much as possible; remainder steals GOLD from the target.
+     */
+    public void stealFromPlayer(PseudoPlayer target, int theftAmount) {
+        if (theftAmount <= 0) return;
+        PseudoPlayer human = getHumanPlayer();
+        human.getPool().add(ResourceType.THEFT, -theftAmount);
+        int defense  = target.getPool().get(ResourceType.DEFENSE);
+        int absorbed = Math.min(theftAmount, defense);
+        if (absorbed > 0) target.getPool().add(ResourceType.DEFENSE, -absorbed);
+        int remaining = theftAmount - absorbed;
+        int stolen    = Math.min(remaining, target.getPool().get(ResourceType.GOLD));
+        if (stolen > 0) {
+            target.getPool().add(ResourceType.GOLD, -stolen);
+            human.getPool().add(ResourceType.GOLD, stolen);
+        }
+        logger.log(human.getName() + ": кража у " + target.getName()
+            + " — " + theftAmount + " Кражи"
+            + (stolen > 0 ? ", украдено: " + stolen + " Золото" : ""));
+    }
+
+    /** Increase the human player's character hand size by 1, spending CONTROL equal to expansion cost. */
+    public void expandHandSize() {
+        PseudoPlayer human = getHumanPlayer();
+        human.getPool().add(ResourceType.CONTROL, -human.getExpansionCost());
+        human.setHandSize(human.getHandSize() + 1);
+        human.incrementExpansionCost();
+        logger.log(human.getName() + ": рука персонажей расширена до " + human.getHandSize());
+    }
+
+    /** Increase the human player's land hand size by 1, spending CONTROL equal to expansion cost. */
+    public void expandLandHandSize() {
+        PseudoPlayer human = getHumanPlayer();
+        human.getPool().add(ResourceType.CONTROL, -human.getExpansionCost());
+        human.setLandHandSize(human.getLandHandSize() + 1);
+        human.incrementExpansionCost();
+        logger.log(human.getName() + ": рука земель расширена до " + human.getLandHandSize());
+    }
+
+    // ── Accessors ─────────────────────────────────────────────────────────────
+
+    public DrawPile     getDrawPile()    { return current().getDrawPile(); }
+    public Hand         getHand()        { return current().getHand(); }
+    public DiscardPile  getDiscardPile() { return current().getDiscardPile(); }
+    public ExilePile    getExilePile()   { return current().getExilePile(); }
+    public ResourcePool getPool()        { return current().getPool(); }
+    public DrawPile     getShopDeck()    { return shop.getShopDeck(); }
+    public TradingRow   getTradingRow()  { return shop.getTradingRow(); }
+
+    public PseudoPlayer getPlayer()      { return current(); }
+    public PseudoPlayer getHumanPlayer() { return turnManager.getPlayers().get(0); }
+    public TurnManager  getTurnManager() { return turnManager; }
+    public Shop         getShop()        { return shop; }
+    public GameLogger   getLogger()      { return logger; }
+}

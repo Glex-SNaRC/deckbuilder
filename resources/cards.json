@@ -1,0 +1,276 @@
+[
+  {
+    "id": "Villager",
+    "name": "Холоп",
+    "rank": 1,
+    "cardClass": "Civilian",
+    "subclass": "-",
+    "buyCost": {"FOOD": 1},
+    "playCost": {},
+    "type": "Персонаж",
+    "description": "+1 Еда",
+    "color": "#2d1800",
+    "effects": [
+      {"type": "ADD", "resource": "FOOD", "amount": 1}
+    ]
+  },
+  {
+    "id": "Seller",
+    "name": "Продавец",
+    "rank": 1,
+    "cardClass": "Civilian",
+    "subclass": "-",
+    "buyCost": {"FOOD": 2},
+    "playCost": {},
+    "type": "Персонаж",
+    "description": "Каждые 2 Еды → 1 Золото",
+    "color": "#1e1500",
+    "effects": [
+      {"type": "CONVERT", "from": "FOOD", "per": 2, "to": "GOLD", "produce": 1}
+    ]
+  },
+  {
+    "id": "Laborer",
+    "name": "Умелец",
+    "rank": 1,
+    "cardClass": "Civilian",
+    "subclass": "-",
+    "buyCost": {"FOOD": 2},
+    "playCost": {"FOOD": 1},
+    "type": "Персонаж",
+    "description": "+1 Труд",
+    "color": "#0d1a2a",
+    "effects": [
+      {"type": "ADD", "resource": "LABOR", "amount": 1}
+    ]
+  },
+  {
+    "id": "Farmer",
+    "name": "Черносошник",
+    "rank": 1,
+    "cardClass": "Civilian",
+    "subclass": "-",
+    "buyCost": {"GOLD": 1},
+    "playCost": {},
+    "type": "Персонаж",
+    "description": "+2 Еды",
+    "color": "#1a1200",
+    "effects": [
+      {"type": "ADD", "resource": "FOOD", "amount": 2}
+    ]
+  },
+  {
+    "id": "Artisan",
+    "name": "Ремесленник",
+    "rank": 1,
+    "cardClass": "Civilian",
+    "subclass": "-",
+    "buyCost": {"GOLD": 1},
+    "playCost": {"FOOD": 1},
+    "type": "Персонаж",
+    "description": "+1 Золото",
+    "color": "#1a1a00",
+    "effects": [
+      {"type": "ADD", "resource": "GOLD", "amount": 1}
+    ]
+  },
+  {
+    "id": "Militia",
+    "name": "Ополченец",
+    "rank": 1,
+    "cardClass": "Infantry",
+    "subclass": "Light",
+    "buyCost": {"FOOD": 1},
+    "playCost": {},
+    "type": "Персонаж",
+    "description": "+1 Атака",
+    "color": "#1a0d00",
+    "effects": [
+      {"type": "ADD", "resource": "ATTACK", "amount": 1}
+    ]
+  },
+  {
+    "id": "Spearman",
+    "name": "Копейщик",
+    "rank": 1,
+    "cardClass": "Infantry",
+    "subclass": "Light",
+    "buyCost": {"GOLD": 1},
+    "playCost": {"FOOD": 1},
+    "type": "Персонаж",
+    "description": "+1 Атака; Конница: +2 Атаки",
+    "color": "#1a0000",
+    "effects": [
+      {"type": "ADD", "resource": "ATTACK", "amount": 1},
+      {"type": "CLASS_SYNERGY", "requiresTag": "Cavalry", "resource": "ATTACK", "amount": 2}
+    ]
+  },
+  {
+    "id": "Slinger",
+    "name": "Пращник",
+    "rank": 1,
+    "cardClass": "Archery",
+    "subclass": "Light",
+    "buyCost": {"GOLD": 1},
+    "playCost": {"FOOD": 1},
+    "type": "Персонаж",
+    "description": "+1 Атака; Пехота: +1 Атака",
+    "color": "#200000",
+    "effects": [
+      {"type": "ADD", "resource": "ATTACK", "amount": 1},
+      {"type": "CLASS_SYNERGY", "requiresTag": "Infantry", "resource": "ATTACK", "amount": 1}
+    ]
+  },
+  {
+    "id": "Thief",
+    "name": "Вор",
+    "rank": 1,
+    "cardClass": "Civilian",
+    "subclass": "Criminal",
+    "buyCost": {"GOLD": 1},
+    "playCost": {"FOOD": 1},
+    "type": "Персонаж",
+    "description": "+1 Кража, Ненадежный",
+    "color": "#1a0d1a",
+    "effects": [
+      {
+        "type": "UNRELIABLE",
+        "chance": 75,
+        "effect": {"type": "ADD", "resource": "THEFT", "amount": 1}
+      }
+    ]
+  },
+  {
+    "id": "Loogan",
+    "name": "Бугай",
+    "rank": 1,
+    "cardClass": "Infantry",
+    "subclass": "Criminal",
+    "buyCost": {"GOLD": 1},
+    "playCost": {"FOOD": 1},
+    "type": "Персонаж",
+    "description": "+2 Атаки, Ненадежный",
+    "color": "#1a0000",
+    "effects": [
+      {
+        "type": "UNRELIABLE",
+        "chance": 50,
+        "effect": {"type": "ADD", "resource": "ATTACK", "amount": 2}
+      }
+    ]
+  },
+  {
+    "id": "Horseman",
+    "name": "Всадник",
+    "rank": 2,
+    "cardClass": "Cavalry",
+    "subclass": "Light",
+    "buyCost": {"GOLD": 3},
+    "playCost": {"FOOD": 2},
+    "type": "Персонаж",
+    "description": "+2 Атаки; Стрелки: +2 Атаки",
+    "color": "#0d0d1a",
+    "effects": [
+      {"type": "ADD", "resource": "ATTACK", "amount": 2},
+      {"type": "CLASS_SYNERGY", "requiresTag": "Archery", "resource": "ATTACK", "amount": 2}
+    ]
+  },
+  {
+    "id": "Swordsman",
+    "name": "Мечник",
+    "rank": 2,
+    "cardClass": "Infantry",
+    "subclass": "Heavy",
+    "buyCost": {"GOLD": 3},
+    "playCost": {"FOOD": 1},
+    "type": "Персонаж",
+    "description": "+2 Атаки",
+    "color": "#1a0000",
+    "effects": [
+      {"type": "ADD", "resource": "ATTACK", "amount": 2}
+    ]
+  },
+  {
+    "id": "Archer",
+    "name": "Лучник",
+    "rank": 2,
+    "cardClass": "Archery",
+    "subclass": "-",
+    "buyCost": {"GOLD": 3},
+    "playCost": {"FOOD": 1},
+    "type": "Персонаж",
+    "description": "+1 Атака; Пехота: +2 Атаки",
+    "color": "#200000",
+    "effects": [
+      {"type": "ADD", "resource": "ATTACK", "amount": 1},
+      {"type": "CLASS_SYNERGY", "requiresTag": "Infantry", "resource": "ATTACK", "amount": 2}
+    ]
+  },
+  {
+    "id": "ClanGatherer",
+    "name": "Сборщик клана",
+    "rank": 2,
+    "cardClass": "Civilian",
+    "subclass": "Tribal",
+    "clan": "clan",
+    "buyCost": {"FOOD": 3},
+    "playCost": {},
+    "type": "Персонаж",
+    "description": "+1 Контроль; Клан: +1 Атака",
+    "color": "#1a1a00",
+    "effects": [
+      {"type": "ADD", "resource": "CONTROL", "amount": 1},
+      {"type": "TRIBAL_SYNERGY", "mode": "any", "resource": "ATTACK", "amount": 1}
+    ]
+  },
+  {
+    "id": "ClanMinor",
+    "name": "Младший воин клана",
+    "rank": 2,
+    "cardClass": "Civilian",
+    "subclass": "Tribal",
+    "clan": "clan",
+    "buyCost": {"FOOD": 3},
+    "playCost": {"FOOD": 1},
+    "type": "Персонаж",
+    "description": "+1 Атака; Клан: +1 Атака",
+    "color": "#1a0d00",
+    "effects": [
+      {"type": "ADD", "resource": "ATTACK", "amount": 1},
+      {"type": "TRIBAL_SYNERGY", "mode": "any", "resource": "ATTACK", "amount": 1}
+    ]
+  },
+  {
+    "id": "ClanMajor",
+    "name": "Старший воин клана",
+    "rank": 2,
+    "cardClass": "Civilian",
+    "subclass": "Tribal",
+    "clan": "clan",
+    "buyCost": {"FOOD": 5},
+    "playCost": {"FOOD": 1},
+    "type": "Персонаж",
+    "description": "+1 Атака; Клан: +1 Атака за каждого",
+    "color": "#1a0500",
+    "effects": [
+      {"type": "ADD", "resource": "ATTACK", "amount": 1},
+      {"type": "TRIBAL_SYNERGY", "mode": "per_card", "resource": "ATTACK", "amount": 1}
+    ]
+  },
+  {
+    "id": "ClanChief",
+    "name": "Вождь кланов",
+    "rank": 2,
+    "cardClass": "Civilian",
+    "subclass": "Tribal",
+    "clan": "all",
+    "buyCost": {"FOOD": 7},
+    "playCost": {"FOOD": 2},
+    "type": "Персонаж",
+    "description": "+2 Атаки",
+    "color": "#1a0000",
+    "effects": [
+      {"type": "ADD", "resource": "ATTACK", "amount": 2}
+    ]
+  }
+]

@@ -1,0 +1,83 @@
+[
+    {
+        "id": "BasicDeck",
+        "name": "Игрок",
+        "hand_size": 4,
+        "canBuyCards": true,
+        "canAttack": true,
+        "canExpandLands": true,
+        "init_expand_cost_land": 1,
+        "canExpandHands": true,
+        "init_expand_cost_hand": 1,
+        "deck": [
+            {"id": "Villager", "count": 2},
+            {"id": "Militia",  "count": 2},
+            {"id": "Seller",   "count": 1},
+            {"id": "Laborer",  "count": 1}
+        ]
+    },
+    {
+        "id": "Village",
+        "name": "Деревня",
+        "hand_size": 4,
+        "hitPoints": 10,
+        "canExpandLands": true,
+        "init_expand_cost_land": 1,
+        "deck": [
+            {"id": "Villager", "count": 2},
+            {"id": "Militia",  "count": 2},
+            {"id": "Artisan",  "count": 1},
+            {"id": "Laborer",  "count": 1}
+        ]
+    },
+    {
+        "id": "Town",
+        "name": "Город",
+        "hand_size": 4,
+        "hitPoints": 10,
+        "canBuyCards": true,
+        "buyPriority": ["cardClass:Civilian", "Random"],
+        "canExpandLands": true,
+        "init_expand_cost_land": 1,
+        "deck": [
+            {"id": "Villager", "count": 2},
+            {"id": "Artisan",  "count": 2},
+            {"id": "Laborer",  "count": 2}
+        ]
+    },
+    {
+        "id": "Gang",
+        "name": "Банда",
+        "hand_size": 4,
+        "hitPoints": 10,
+        "canAttack": true,
+        "attackPriority": ["Random"],
+        "canBuyCards": true,
+        "buyPriority": ["subClass:Criminal", "None"],
+        "deck": [
+            {"id": "Villager", "count": 2},
+            {"id": "Loogan",   "count": 2},
+            {"id": "Thief",    "count": 2}
+        ]
+    },
+    {
+        "id": "SmallTribe",
+        "name": "Племя",
+        "hand_size": 1,
+        "hitPoints": 20,
+        "freePlay": true,
+        "canAttack": true,
+        "attackPriority": ["BuyLands", "Random"],
+        "canExpandLands": true,
+        "canExpandHands": true,
+        "init_expand_cost_hand": 1,
+        "handPriority": "Units",
+        "deck": [],
+        "clans": ["red", "blue"],
+        "clan_members": [
+            {"id": "ClanGatherer", "count": 1},
+            {"id": "ClanMinor",    "count": 1},
+            {"id": "ClanMajor",    "count": 1}
+        ]
+    }
+]

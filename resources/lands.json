@@ -1,0 +1,62 @@
+[
+  {
+    "id": "Plain",
+    "name": "Равнина",
+    "playCost": {},
+    "type": "Земля",
+    "description": "+2 Еды",
+    "color": "#753b14",
+    "effects": [
+      {
+        "type": "ADD",
+        "resource": "FOOD",
+        "amount": 2
+      }
+    ]
+  },
+  {
+    "id": "Forest",
+    "name": "Лес",
+    "playCost": {},
+    "type": "Земля",
+    "description": "+1 Труд",
+    "color": "#753b14",
+    "effects": [
+      {
+        "type": "ADD",
+        "resource": "LABOR",
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "id": "Mountain",
+    "name": "Гора",
+    "playCost": {},
+    "type": "Земля",
+    "description": "+1 Золото",
+    "color": "#753b14",
+    "effects": [
+      {
+        "type": "ADD",
+        "resource": "GOLD",
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "id": "Wasteland",
+    "name": "Пустошь",
+    "playCost": {},
+    "type": "Земля",
+    "description": "+1 Контроль",
+    "color": "#753b14",
+    "effects": [
+      {
+        "type": "ADD",
+        "resource": "CONTROL",
+        "amount": 1
+      }
+    ]
+  }
+]
