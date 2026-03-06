@@ -45,11 +45,11 @@ public class TurnManager {
      * 3. Auto-play any consecutive AI players until a human is reached.
      */
     public void endTurn() {
-        logger.log("── Конец хода: " + getCurrentPlayer().getName() + " ──");
+        logger.log("── Конец хода: " + getCurrentPlayer().getTurnLabel() + " ──");
         finishTurn(getCurrentPlayer());
         advance();
         while (!getCurrentPlayer().isHuman()) {
-            logger.log("── Ход ИИ: " + getCurrentPlayer().getName() + " ──");
+            logger.log("── Ход игрока: " + getCurrentPlayer().getTurnLabel() + " ──");
             playAiTurn(getCurrentPlayer());
             finishTurn(getCurrentPlayer());
             advance();
@@ -61,11 +61,13 @@ public class TurnManager {
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     /** Discard remaining hand, reset pool, draw a fresh hand, then auto-play lands.
-     *  For players that cannot attack, leftover ATTACK converts to DEFENSE. */
+     *  For players that cannot attack, leftover ATTACK converts to DEFENSE.
+     *  Vassals pay tribute before the pool is reset. */
     private void finishTurn(PseudoPlayer p) {
         int leftoverAttack = p.getPool().get(ResourceType.ATTACK);
         p.discardHand();
         p.discardLandHand();
+        if (p.isVassal()) p.payTribute();
         p.resetPool();
         p.getVulnerabilityTags().clear();
         if (!p.isCanAttack() && leftoverAttack > 0)
@@ -90,7 +92,7 @@ public class TurnManager {
                 if (ai.playCard(card)) {
                     distributeVulnerabilityTags(card, ai);
                     String delta = GameLogger.poolDelta(before, ai.getPool());
-                    String msg = ai.getName() + ": сыграна \"" + card.getName() + "\"";
+                    String msg = ai.getDisplayName() + ": сыграна \"" + card.getName() + "\"";
                     if (!delta.isEmpty()) msg += ", " + delta;
                     logger.log(msg);
                     progress = true;
@@ -109,7 +111,7 @@ public class TurnManager {
                     shop.getTradingRow().add(toBuy); // rollback
                 } else {
                     shop.refillTradingRow();
-                    logger.log(ai.getName() + ": куплена \"" + toBuy.getName() + "\"");
+                    logger.log(ai.getDisplayName() + ": куплена \"" + toBuy.getName() + "\"");
                 }
             }
         }
@@ -123,12 +125,12 @@ public class TurnManager {
                     ai.getPool().add(ResourceType.CONTROL, -cost);
                     ai.setLandHandSize(ai.getLandHandSize() + 1);
                     ai.incrementExpansionCost();
-                    logger.log(ai.getName() + ": рука земель расширена до " + ai.getLandHandSize());
+                    logger.log(ai.getDisplayName() + ": рука земель расширена до " + ai.getLandHandSize());
                 } else {
                     ai.getPool().add(ResourceType.CONTROL, -cost);
                     ai.setHandSize(ai.getHandSize() + 1);
                     ai.incrementExpansionCost();
-                    logger.log(ai.getName() + ": рука персонажей расширена до " + ai.getHandSize());
+                    logger.log(ai.getDisplayName() + ": рука персонажей расширена до " + ai.getHandSize());
                 }
             }
         }
@@ -145,7 +147,7 @@ public class TurnManager {
                 ai.getPool().add(ResourceType.ATTACK, -cost);
                 ai.addLandCard(land);
                 ai.incrementLandCost();
-                logger.log(ai.getName() + ": куплена земля \"" + land.getName()
+                logger.log(ai.getDisplayName() + ": куплена земля \"" + land.getName()
                     + "\" за " + cost + " Атаки");
             }
         }
@@ -162,25 +164,28 @@ public class TurnManager {
                     ai.getPool().add(ResourceType.ATTACK, -landCost);
                     ai.addLandCard(land);
                     ai.incrementLandCost();
-                    logger.log(ai.getName() + ": куплена земля \"" + land.getName()
+                    logger.log(ai.getDisplayName() + ": куплена земля \"" + land.getName()
                         + "\" за " + landCost + " Атаки");
                 }
             }
             int attack = ai.getPool().get(ResourceType.ATTACK);
             if (attack > 0) {
                 List<PseudoPlayer> candidates = new ArrayList<>();
-                for (PseudoPlayer p : players) if (p != ai) candidates.add(p);
+                for (PseudoPlayer p : players) {
+                    if (p == ai || p.isEliminated()) continue;
+                    // Vassals cannot attack their suzerain or co-vassals
+                    if (ai.isVassal()) {
+                        if (p == ai.getSuzerain()) continue;
+                        if (p.isVassal() && p.getSuzerain() == ai.getSuzerain()) continue;
+                    }
+                    candidates.add(p);
+                }
                 PseudoPlayer target = ai.selectAttackTarget(candidates);
                 if (target != null) {
-                    ai.getPool().add(ResourceType.ATTACK, -attack);
-                    int defense  = target.getPool().get(ResourceType.DEFENSE);
-                    int absorbed = Math.min(attack, defense);
-                    if (absorbed > 0) target.getPool().add(ResourceType.DEFENSE, -absorbed);
-                    int damage = attack - absorbed;
-                    if (damage > 0) target.setHitPoints(target.getHitPoints() - damage);
-                    logger.log(ai.getName() + ": атака на " + target.getName()
-                        + " — " + attack + " Атаки"
-                        + (damage > 0 ? ", урон: " + damage : ""));
+                    int damage = resolveAttack(ai, target, attack);
+                    if (damage > 0 && target.getHitPoints() == 0) {
+                        handleConquest(ai, target);
+                    }
                 }
             }
         }
@@ -203,7 +208,7 @@ public class TurnManager {
                     target.getPool().add(ResourceType.GOLD, -stolen);
                     ai.getPool().add(ResourceType.GOLD, stolen);
                 }
-                logger.log(ai.getName() + ": кража у " + target.getName()
+                logger.log(ai.getDisplayName() + ": кража у " + target.getDisplayName()
                     + " — " + theft + " Кражи"
                     + (stolen > 0 ? ", украдено: " + stolen + " Золото" : ""));
             }
@@ -223,8 +228,50 @@ public class TurnManager {
         }
     }
 
+    /**
+     * Resolve an attack: deduct ATTACK from attacker, absorb DEFENSE, apply HP damage.
+     * Returns actual damage dealt.
+     */
+    int resolveAttack(PseudoPlayer attacker, PseudoPlayer target, int attack) {
+        attacker.getPool().add(ResourceType.ATTACK, -attack);
+        int defense  = target.getPool().get(ResourceType.DEFENSE);
+        int absorbed = Math.min(attack, defense);
+        if (absorbed > 0) target.getPool().add(ResourceType.DEFENSE, -absorbed);
+        int damage = attack - absorbed;
+        if (damage > 0) target.setHitPoints(target.getHitPoints() - damage);
+        logger.log(attacker.getDisplayName() + ": атака на " + target.getDisplayName()
+            + " — " + attack + " Атаки"
+            + (damage > 0 ? ", урон: " + damage : ""));
+        return damage;
+    }
+
+    /**
+     * Handle the outcome when an attacker brings a target's HP to 0.
+     * - Suzerain kills own vassal → vassal eliminated.
+     * - Anyone else → target becomes vassal of attacker (or changes suzerain).
+     */
+    void handleConquest(PseudoPlayer attacker, PseudoPlayer target) {
+        if (target.getSuzerain() == attacker) {
+            target.eliminate();
+            logger.log(target.getDisplayName() + " выбыл из игры!");
+        } else {
+            if (target.getSuzerain() != null) target.clearSuzerain();
+            target.setVassalOf(attacker);
+            int restoredHp = (int) Math.ceil(target.getMaxHitPoints() * 0.6);
+            target.setHitPoints(restoredHp);
+            logger.log(target.getDisplayName() + " стал вассалом " + attacker.getDisplayName()
+                + "! HP восстановлено до " + restoredHp);
+        }
+    }
+
     private void advance() {
-        currentIndex = (currentIndex + 1) % players.size();
+        do {
+            currentIndex = (currentIndex + 1) % players.size();
+        } while (getCurrentPlayer().isEliminated() && !allEliminated());
+    }
+
+    private boolean allEliminated() {
+        return players.stream().allMatch(PseudoPlayer::isEliminated);
     }
 
     // ── Accessors ─────────────────────────────────────────────────────────────

@@ -30,6 +30,7 @@ public class DeckManager {
     private final GameLogger       logger       = new GameLogger();
     private final TurnManager      turnManager;
     private final Shop             shop         = new Shop();
+    private       util.WordPredictor namePredictor;
     private       List<CardTemplate>              landTemplates = new ArrayList<>();
     private final Map<String, PseudoPlayerTemplate> playerTemplates;
     private final Map<String, CardTemplate>         cardLibrary;
@@ -78,6 +79,8 @@ public class DeckManager {
     }
     public void refillTradingRow() { shop.refillTradingRow(); }
 
+    public void setNamePredictor(util.WordPredictor predictor) { this.namePredictor = predictor; }
+
     /** Register available land card templates (loaded from lands.json). */
     public void setupLands(List<CardTemplate> templates) {
         this.landTemplates = new ArrayList<>(templates);
@@ -101,6 +104,8 @@ public class DeckManager {
             deck.addAll(CardLoader.loadFromRefs(tmpl.deck, cardLibrary));
         deck.addAll(tmpl.buildClanCards(cardLibrary));
         if (!deck.isEmpty()) player.setupDeck(deck);
+        if (namePredictor != null)
+            player.setUniqueName(namePredictor.newWord(true, true));
         player.setTradingRow(shop.getTradingRow());
         turnManager.addPlayer(player);
         return player;
@@ -124,7 +129,7 @@ public class DeckManager {
         if (played) {
             turnManager.distributeVulnerabilityTags(card, current());
             String delta = GameLogger.poolDelta(before, current().getPool());
-            String msg = current().getName() + ": сыграна \"" + card.getName() + "\"";
+            String msg = current().getDisplayName() + ": сыграна \"" + card.getName() + "\"";
             if (!delta.isEmpty()) msg += ", " + delta;
             logger.log(msg);
         }
@@ -137,7 +142,7 @@ public class DeckManager {
         if (played) {
             turnManager.distributeVulnerabilityTags(card, current());
             String delta = GameLogger.poolDelta(before, current().getPool());
-            String msg = current().getName() + ": сыграна \"" + card.getName() + "\"";
+            String msg = current().getDisplayName() + ": сыграна \"" + card.getName() + "\"";
             if (!delta.isEmpty()) msg += ", " + delta;
             logger.log(msg);
         }
@@ -183,7 +188,7 @@ public class DeckManager {
             return false;
         }
         shop.refillTradingRow();
-        logger.log(current().getName() + ": куплена \"" + card.getName() + "\"");
+        logger.log(current().getDisplayName() + ": куплена \"" + card.getName() + "\"");
         return true;
     }
 
@@ -215,31 +220,40 @@ public class DeckManager {
         human.getPool().deduct(attackCost);
         human.addLandCard(land);
         human.incrementLandCost();
-        logger.log(human.getName() + ": куплена земля \"" + land.getName() + "\" за " + cost + " Атаки");
+        logger.log(human.getDisplayName() + ": куплена земля \"" + land.getName() + "\" за " + cost + " Атаки");
         return true;
     }
 
     public int     getLandPurchaseCost() { return getHumanPlayer().getLandPurchaseCost(); }
     public int     getLandCount()        { return getHumanPlayer().getLandCount(); }
-    public boolean checkWin()            { return getHumanPlayer().getLandCount() >= 5; }
+    public boolean checkWin()            { return getHumanPlayer().getTotalLandCount() >= 5; }
 
     public int getExpansionCost() { return getHumanPlayer().getExpansionCost(); }
 
     /**
      * Human player spends {@code attackAmount} ATTACK against {@code target}.
      * Target's DEFENSE absorbs as much as possible; remainder reduces HP.
+     * If damage brings target to 0 HP, conquest is handled automatically.
      */
     public void attackPlayer(PseudoPlayer target, int attackAmount) {
         if (attackAmount <= 0) return;
-        getHumanPlayer().getPool().add(ResourceType.ATTACK, -attackAmount);
-        int defense  = target.getPool().get(ResourceType.DEFENSE);
-        int absorbed = Math.min(attackAmount, defense);
-        target.getPool().add(ResourceType.DEFENSE, -absorbed);
-        int damage = attackAmount - absorbed;
-        target.setHitPoints(target.getHitPoints() - damage);
-        logger.log(getHumanPlayer().getName() + ": атака на " + target.getName()
-            + " — " + attackAmount + " Атаки"
-            + (damage > 0 ? ", урон: " + damage : ""));
+        int damage = turnManager.resolveAttack(getHumanPlayer(), target, attackAmount);
+        if (damage > 0 && target.getHitPoints() == 0) {
+            turnManager.handleConquest(getHumanPlayer(), target);
+        }
+    }
+
+    /**
+     * Returns true if the human player is allowed to attack {@code target}.
+     * Vassals cannot attack their suzerain or co-vassals.
+     */
+    public boolean canHumanAttack(PseudoPlayer target) {
+        PseudoPlayer human = getHumanPlayer();
+        if (human.isVassal()) {
+            if (target == human.getSuzerain()) return false;
+            if (target.isVassal() && target.getSuzerain() == human.getSuzerain()) return false;
+        }
+        return true;
     }
 
     /**
@@ -259,7 +273,7 @@ public class DeckManager {
             target.getPool().add(ResourceType.GOLD, -stolen);
             human.getPool().add(ResourceType.GOLD, stolen);
         }
-        logger.log(human.getName() + ": кража у " + target.getName()
+        logger.log(human.getDisplayName() + ": кража у " + target.getDisplayName()
             + " — " + theftAmount + " Кражи"
             + (stolen > 0 ? ", украдено: " + stolen + " Золото" : ""));
     }
@@ -270,7 +284,7 @@ public class DeckManager {
         human.getPool().add(ResourceType.CONTROL, -human.getExpansionCost());
         human.setHandSize(human.getHandSize() + 1);
         human.incrementExpansionCost();
-        logger.log(human.getName() + ": рука персонажей расширена до " + human.getHandSize());
+        logger.log(human.getDisplayName() + ": рука персонажей расширена до " + human.getHandSize());
     }
 
     /** Increase the human player's land hand size by 1, spending CONTROL equal to expansion cost. */
@@ -279,7 +293,7 @@ public class DeckManager {
         human.getPool().add(ResourceType.CONTROL, -human.getExpansionCost());
         human.setLandHandSize(human.getLandHandSize() + 1);
         human.incrementExpansionCost();
-        logger.log(human.getName() + ": рука земель расширена до " + human.getLandHandSize());
+        logger.log(human.getDisplayName() + ": рука земель расширена до " + human.getLandHandSize());
     }
 
     // ── Accessors ─────────────────────────────────────────────────────────────

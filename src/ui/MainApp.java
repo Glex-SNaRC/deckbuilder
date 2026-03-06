@@ -51,7 +51,14 @@ public class MainApp extends Application {
         String landsPath = System.getProperty("lands.json", "resources/lands.json");
         manager.setupLands(CardLoader.loadLandTemplates(landsPath));
 
-        // 6. Add NPCs
+        // 6. Load name predictor (pre-built dictionary)
+        try {
+            manager.setNamePredictor(util.WordPredictor.loadFromJson("resources/name_predictor.json"));
+        } catch (Exception e) {
+            System.err.println("Name predictor not loaded: " + e.getMessage());
+        }
+
+        // 7. Add NPCs
         manager.addPlayerById("Village");
         manager.addPlayerById("Town");
         manager.addPlayerById("Gang");

@@ -34,7 +34,10 @@ public class NpcPanelView extends VBox {
         );
 
         // ── Name ──────────────────────────────────────────────────────────────
-        Label nameLabel = new Label(npc.getName());
+        String displayName = npc.getUniqueName() != null
+            ? npc.getName() + " " + npc.getUniqueName()
+            : npc.getName();
+        Label nameLabel = new Label(displayName);
         nameLabel.setStyle(
             "-fx-text-fill: #ffd700;"
           + "-fx-font-size: 13;"
@@ -53,6 +56,16 @@ public class NpcPanelView extends VBox {
         hpLabel.setMaxWidth(Double.MAX_VALUE);
         hpLabel.setAlignment(Pos.CENTER);
         npc.addHitPointsListener(() -> hpLabel.setText(hpText(npc)));
+
+        // ── Vassal status ─────────────────────────────────────────────────────
+        Label vassalLabel = new Label(vassalText(npc));
+        vassalLabel.setStyle(
+            "-fx-text-fill: #b8860b;"
+          + "-fx-font-size: 10;"
+        );
+        vassalLabel.setMaxWidth(Double.MAX_VALUE);
+        vassalLabel.setAlignment(Pos.CENTER);
+        npc.addVassalListener(() -> vassalLabel.setText(vassalText(npc)));
 
         // ── Deck pair: character cards + land cards ───────────────────────────
         HBox miniDeck = buildDecksRow(npc);
@@ -83,6 +96,7 @@ public class NpcPanelView extends VBox {
         getChildren().addAll(
             nameLabel,
             hpLabel,
+            vassalLabel,
             sep(),
             miniDeck,
             sep(),
@@ -176,6 +190,13 @@ public class NpcPanelView extends VBox {
 
     private String hpText(PseudoPlayer npc) {
         return "\u2665 HP: " + npc.getHitPoints() + " / " + npc.getMaxHitPoints();
+    }
+
+    private String vassalText(PseudoPlayer npc) {
+        if (npc.isEliminated()) return "\u2620 Выбыл";
+        if (npc.isVassal())     return "\u2691 Вассал: " + npc.getSuzerain().getName();
+        if (!npc.getVassals().isEmpty()) return "\u2691 Вассалов: " + npc.getVassals().size();
+        return "";
     }
 
     private Label sectionLabel(String text) {

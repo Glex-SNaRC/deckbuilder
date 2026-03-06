@@ -1,8 +1,10 @@
 package core;
 
 import model.Card;
+import model.Cost;
 import model.PlayContext;
 import model.ResourcePool;
+import model.ResourceType;
 import model.effect.CardEffect;
 import model.effect.ConvertEffect;
 import zones.*;
@@ -10,7 +12,6 @@ import zones.*;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableMap;
 
@@ -40,9 +41,12 @@ public class PseudoPlayer {
     private int landPurchaseCost = 1;
     private int expansionCost    = 3;
 
-    private final String  id;
+    private static int nextId = 1;
+
+    private final int     id;
+    private final String  type;
     private final String  name;
-    private final boolean freePlay;
+    private       boolean freePlay;
     private final boolean canAttack;
     private final boolean canExpandLands;
     private final boolean canExpandHands;
@@ -52,6 +56,13 @@ public class PseudoPlayer {
 
     private int maxHitPoints = 0;
     private int hitPoints    = 0;
+
+    // ── Vassal / suzerain state ────────────────────────────────────────────────
+    private boolean              isVassal   = false;
+    private boolean              eliminated = false;
+    private PseudoPlayer         suzerain   = null;
+    private final List<PseudoPlayer> vassals = new ArrayList<>();
+    private final List<Runnable> vassalListeners = new ArrayList<>();
 
     /** Cards played during the current/most recent turn. */
     private final List<Card> lastPlayedCards = new ArrayList<>();
@@ -68,14 +79,18 @@ public class PseudoPlayer {
     private final List<Runnable> hitPointsListeners  = new ArrayList<>();
     private final List<Runnable> lastPlayedListeners  = new ArrayList<>();
 
+    /** Procedurally generated unique name (e.g. from WordPredictor). */
+    private String uniqueName;
+
     /** The preset deck this player was initialised with (cards before any shuffling). */
     private List<Card> deckReference;
 
-    public PseudoPlayer(String id, String name, int handSize,
+    public PseudoPlayer(String type, String name, int handSize,
                         boolean freePlay, boolean canAttack,
                         boolean canExpandLands, boolean canExpandHands,
                         boolean canBuyCards, boolean human) {
-        this.id             = id;
+        this.id             = nextId++;
+        this.type           = type;
         this.name           = name;
         this.handSize       = handSize;
         this.freePlay       = freePlay;
@@ -129,10 +144,18 @@ public class PseudoPlayer {
     /**
      * Play a single card from hand: deduct play cost, apply effects, move to discard.
      * Returns false (no side effects) if the pool cannot afford the play cost.
+     * If isVassal, the shortfall may be covered from the suzerain's pool.
      */
     public boolean playCard(Card card) {
-        if (!freePlay && !pool.canAfford(card.getPlayCost())) return false;
-        if (!freePlay) pool.deduct(card.getPlayCost());
+        if (!freePlay) {
+            if (!pool.canAfford(card.getPlayCost())) {
+                if (!isVassal || suzerain == null || !canAffordWithSuzerain(card.getPlayCost()))
+                    return false;
+                deductWithSuzerain(card.getPlayCost());
+            } else {
+                pool.deduct(card.getPlayCost());
+            }
+        }
         lastPlayedCards.add(card);
         PlayContext ctx = new PlayContext(pool, card, vulnerabilityTags, lastPlayedCards, tradingRow);
         for (CardEffect effect : card.getEffects()) {
@@ -149,8 +172,15 @@ public class PseudoPlayer {
      * All other effects are applied normally.
      */
     public boolean playCardWithBatches(Card card, int batches) {
-        if (!freePlay && !pool.canAfford(card.getPlayCost())) return false;
-        if (!freePlay) pool.deduct(card.getPlayCost());
+        if (!freePlay) {
+            if (!pool.canAfford(card.getPlayCost())) {
+                if (!isVassal || suzerain == null || !canAffordWithSuzerain(card.getPlayCost()))
+                    return false;
+                deductWithSuzerain(card.getPlayCost());
+            } else {
+                pool.deduct(card.getPlayCost());
+            }
+        }
         lastPlayedCards.add(card);
         PlayContext ctx = new PlayContext(pool, card, vulnerabilityTags, lastPlayedCards, tradingRow);
         for (CardEffect effect : card.getEffects()) {
@@ -279,6 +309,80 @@ public class PseudoPlayer {
         pool.reset();
     }
 
+    // ── Vassal / suzerain ─────────────────────────────────────────────────────
+
+    /** Make this player a vassal of {@code lord}. Removes freePlay. */
+    public void setVassalOf(PseudoPlayer lord) {
+        this.suzerain = lord;
+        this.isVassal = true;
+        this.freePlay = false;
+        lord.getVassals().add(this);
+        vassalListeners.forEach(Runnable::run);
+    }
+
+    /** Detach vassal relationship without eliminating. */
+    public void clearSuzerain() {
+        if (suzerain != null) suzerain.getVassals().remove(this);
+        suzerain = null;
+        isVassal = false;
+        vassalListeners.forEach(Runnable::run);
+    }
+
+    /** Permanently remove this player from the game. */
+    public void eliminate() {
+        eliminated = true;
+        if (suzerain != null) suzerain.getVassals().remove(this);
+        suzerain = null;
+        isVassal = false;
+        vassalListeners.forEach(Runnable::run);
+    }
+
+    /**
+     * Transfer half (floor) of each canBeTribute resource to the suzerain's pool.
+     * Call before resetPool() at end of vassal's turn.
+     */
+    public void payTribute() {
+        if (suzerain == null) return;
+        for (ResourceType rt : ResourceType.values()) {
+            if (!rt.isCanBeTribute()) continue;
+            int tribute = pool.get(rt) / 2;
+            if (tribute > 0) {
+                pool.add(rt, -tribute);
+                suzerain.getPool().add(rt, tribute);
+            }
+        }
+    }
+
+    /** Land count for victory: 0 if vassal (lands count toward suzerain instead). */
+    public int getLandCountForVictory() { return isVassal ? 0 : getLandCount(); }
+
+    /** Own land count + direct vassals' land count (for suzerain win check). */
+    public int getTotalLandCount() {
+        return getLandCount() + vassals.stream().mapToInt(PseudoPlayer::getLandCount).sum();
+    }
+
+    public void addVassalListener(Runnable r) { vassalListeners.add(r); }
+
+    private boolean canAffordWithSuzerain(Cost cost) {
+        for (var entry : cost.getAmounts().entrySet()) {
+            int need = entry.getValue();
+            int have = pool.get(entry.getKey()) + suzerain.getPool().get(entry.getKey());
+            if (have < need) return false;
+        }
+        return true;
+    }
+
+    private void deductWithSuzerain(Cost cost) {
+        for (var entry : cost.getAmounts().entrySet()) {
+            ResourceType rt = entry.getKey();
+            int need    = entry.getValue();
+            int fromOwn = Math.min(pool.get(rt), need);
+            int fromSuz = need - fromOwn;
+            if (fromOwn > 0) pool.add(rt, -fromOwn);
+            if (fromSuz > 0) suzerain.getPool().add(rt, -fromSuz);
+        }
+    }
+
     // ── Buy (player side) ─────────────────────────────────────────────────────
 
     public void setTradingRow(TradingRow tr) { this.tradingRow = tr; }
@@ -322,7 +426,7 @@ public class PseudoPlayer {
 
     private boolean matchesAttackRule(PseudoPlayer p, String key, String value) {
         return switch (key) {
-            case "id"      -> value.equals(p.getId());
+            case "id"      -> Integer.parseInt(value) == p.getId();
             case "name"    -> value.equals(p.getName());
             case "isHuman" -> Boolean.parseBoolean(value) == p.isHuman();
             default        -> false;
@@ -430,7 +534,8 @@ public class PseudoPlayer {
     public DiscardPile  getDiscardPile() { return discardPile; }
     public ExilePile    getExilePile()   { return exilePile; }
     public ResourcePool getPool()        { return pool; }
-    public String       getId()             { return id; }
+    public int          getId()             { return id; }
+    public String       getType()           { return type; }
     public boolean      isFreePlay()        { return freePlay; }
     public boolean      isCanAttack()       { return canAttack; }
     public boolean      isCanExpandLands()  { return canExpandLands; }
@@ -443,8 +548,19 @@ public class PseudoPlayer {
     public List<Card>   getDeckReference()  { return deckReference; }
 
     public String     getName()         { return name; }
+    public String     getUniqueName()   { return uniqueName; }
+    public void       setUniqueName(String n) { this.uniqueName = n; }
+    /** Display name for most log lines: uniqueName if set, otherwise name. */
+    public String     getDisplayName()  { return uniqueName != null ? uniqueName : name; }
+    /** Full label for turn-start lines: "uniqueName (name)" if uniqueName is set, else name. */
+    public String     getTurnLabel()    { return uniqueName != null ? uniqueName + " (" + name + ")" : name; }
     public int        getHitPoints()    { return hitPoints; }
     public int        getMaxHitPoints() { return maxHitPoints; }
     /** Read-only view of last played cards. */
     public List<Card> getLastPlayedCards() { return Collections.unmodifiableList(lastPlayedCards); }
+
+    public boolean       isVassal()    { return isVassal; }
+    public boolean       isEliminated(){ return eliminated; }
+    public PseudoPlayer  getSuzerain() { return suzerain; }
+    public List<PseudoPlayer> getVassals() { return vassals; }
 }

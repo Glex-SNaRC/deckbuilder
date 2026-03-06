@@ -201,6 +201,7 @@ public class BoardView extends BorderPane {
             npcView.setOnMouseClicked(e -> {
                 attackItem.setDisable(
                     manager.getHumanPlayer().getPool().get(ResourceType.ATTACK) == 0
+                    || !manager.canHumanAttack(npc)
                 );
                 stealItem.setDisable(
                     manager.getHumanPlayer().getPool().get(ResourceType.THEFT) == 0

@@ -37,6 +37,7 @@ javac ^
   src\core\Shop.java ^
   src\core\GameLogger.java ^
   src\core\TurnManager.java ^
+  src\util\WordPredictor.java ^
   src\core\DeckManager.java ^
   src\ui\CardView.java ^
   src\ui\ZoneView.java ^
