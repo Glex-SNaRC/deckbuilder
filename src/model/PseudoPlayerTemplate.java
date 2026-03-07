@@ -29,6 +29,7 @@ public class PseudoPlayerTemplate {
     public List<String>  attackPriority;
     public int           init_expand_cost_land = 1;
     public int           init_expand_cost_hand = 3;
+    public int           autonomy              = 3; // diplomatic vassal threshold
     public List<CardRef> deck;
 
     /**
@@ -65,6 +66,7 @@ public class PseudoPlayerTemplate {
         if (handPriority   != null) p.setHandPriority(handPriority);
         p.setLandPurchaseCost(init_expand_cost_land);
         p.setExpansionCost(init_expand_cost_hand);
+        p.setAutonomy(autonomy);
         return p;
     }
 

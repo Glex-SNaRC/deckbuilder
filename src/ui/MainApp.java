@@ -51,15 +51,26 @@ public class MainApp extends Application {
         String landsPath = System.getProperty("lands.json", "resources/lands.json");
         manager.setupLands(CardLoader.loadLandTemplates(landsPath));
 
-        // 6. Load name predictor (pre-built dictionary)
+        // 6. Load win scenario
+        String scenarioPath = System.getProperty("win_scenario.json", "resources/win_scenario.json");
+        try {
+            manager.setWinScenario(CardLoader.loadWinScenario(scenarioPath));
+        } catch (Exception e) {
+            System.err.println("Win scenario not loaded, using default: " + e.getMessage());
+        }
+
+        // 7. Load name predictor (pre-built dictionary)
         try {
             manager.setNamePredictor(util.WordPredictor.loadFromJson("resources/name_predictor.json"));
         } catch (Exception e) {
             System.err.println("Name predictor not loaded: " + e.getMessage());
         }
 
-        // 7. Add NPCs
+        // 8. Add NPCs
         manager.addPlayerById("Village");
+        manager.addPlayerById("Village");
+        manager.addPlayerById("Village");
+        manager.addPlayerById("Town");
         manager.addPlayerById("Town");
         manager.addPlayerById("Gang");
         manager.addPlayerById("SmallTribe");
@@ -72,6 +83,7 @@ public class MainApp extends Application {
         stage.setScene(scene);
         stage.setMinWidth(960);
         stage.setMinHeight(660);
+        stage.setMaximized(true);
         stage.show();
         board.setOwnerStage(stage);
 

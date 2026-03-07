@@ -2,6 +2,7 @@ package ui;
 
 import core.DeckManager;
 import core.PseudoPlayer;
+import javafx.collections.ListChangeListener;
 import javafx.collections.MapChangeListener;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -11,7 +12,10 @@ import javafx.scene.layout.*;
 import javafx.stage.Stage;
 import model.ResourcePool;
 import model.ResourceType;
+import model.WinCondition;
+import model.WinScenario;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -35,7 +39,8 @@ import java.util.List;
  */
 public class BoardView extends BorderPane {
 
-    private Stage ownerStage;
+    private Stage    ownerStage;
+    private Runnable winConditionRefresher = () -> {};
 
     public BoardView(DeckManager manager) {
         setStyle("-fx-background-color: #1a1a2e;");
@@ -65,12 +70,49 @@ public class BoardView extends BorderPane {
         Label title = new Label("Deckbuilder Engine");
         title.setStyle("-fx-text-fill: #ffd700; -fx-font-size: 15; -fx-font-weight: bold;");
 
-        PseudoPlayer human = manager.getHumanPlayer();
-        Label hpLabel = new Label(hpText(human));
-        hpLabel.setStyle("-fx-text-fill: #e05050; -fx-font-size: 13; -fx-font-weight: bold;");
-        human.addHitPointsListener(() -> hpLabel.setText(hpText(human)));
+        row1.getChildren().add(title);
 
-        row1.getChildren().addAll(title, hpLabel);
+        // Win conditions block (right side of row1)
+        WinScenario scenario = manager.getWinScenario();
+        if (scenario != null && !scenario.conditions.isEmpty()) {
+            PseudoPlayer human = manager.getHumanPlayer();
+            List<PseudoPlayer> allPlayers = manager.getTurnManager().getPlayers();
+
+            VBox condBox = new VBox(2);
+            condBox.setAlignment(Pos.CENTER_RIGHT);
+            condBox.setPadding(new Insets(0, 4, 0, 4));
+
+            Label scenTitle = new Label(scenario.name);
+            scenTitle.setStyle("-fx-text-fill: rgba(255,255,255,0.4); -fx-font-size: 10;");
+            condBox.getChildren().add(scenTitle);
+
+            List<Label> condLabels = new ArrayList<>();
+            for (WinCondition cond : scenario.conditions) {
+                Label lbl = new Label(cond.description);
+                condLabels.add(lbl);
+                condBox.getChildren().add(lbl);
+            }
+
+            Runnable refreshConds = () -> {
+                for (int i = 0; i < scenario.conditions.size(); i++) {
+                    boolean met = scenario.conditions.get(i).evaluate(human, allPlayers);
+                    condLabels.get(i).setStyle(met
+                        ? "-fx-text-fill: #55cc55; -fx-font-size: 11; -fx-strikethrough: true;"
+                        : "-fx-text-fill: rgba(255,255,255,0.7); -fx-font-size: 11;");
+                }
+            };
+            refreshConds.run();
+            this.winConditionRefresher = refreshConds;
+
+            ListChangeListener<model.Card> landListener = c -> refreshConds.run();
+            human.getLandDrawPile().getCards().addListener(landListener);
+            human.getLandHand().getCards().addListener(landListener);
+            human.getLandDiscardPile().getCards().addListener(landListener);
+
+            Region hSpacer = new Region();
+            HBox.setHgrow(hSpacer, Priority.ALWAYS);
+            row1.getChildren().addAll(hSpacer, condBox);
+        }
 
         // Row 2: zone counters (including shop deck)
         HBox row2 = new HBox(20);
@@ -87,7 +129,7 @@ public class BoardView extends BorderPane {
         return top;
     }
 
-    private HBox buildResourcePanel(ResourcePool pool) {
+    private HBox buildResourcePanel(ResourcePool pool, PseudoPlayer human) {
         HBox panel = new HBox(14);
         panel.setAlignment(Pos.CENTER);
         panel.setPadding(new Insets(4, 10, 4, 10));
@@ -95,6 +137,10 @@ public class BoardView extends BorderPane {
             "-fx-background-color: rgba(0,0,0,0.35);"
           + "-fx-background-radius: 8;"
         );
+        Label hpLabel = new Label(hpText(human));
+        hpLabel.setStyle("-fx-text-fill: #e05050; -fx-font-size: 13; -fx-font-weight: bold;");
+        human.addHitPointsListener(() -> hpLabel.setText(hpText(human)));
+        panel.getChildren().add(hpLabel);
         for (ResourceType rt : ResourceType.values()) {
             if (rt == ResourceType.CONTROL) continue; // shown on expansion button instead
             Label lbl = new Label(rt.getDisplayName() + ": " + pool.get(rt));
@@ -187,25 +233,34 @@ public class BoardView extends BorderPane {
         HBox row = new HBox(0);
         row.setStyle("-fx-background-color: #141428;");
 
+        PseudoPlayer human = manager.getHumanPlayer();
+        // Recheck win when human's own vassal status changes (military conquest)
+        human.addVassalListener(() -> checkAndShowVictory(manager));
+
         for (int i = 1; i < players.size(); i++) {
             PseudoPlayer npc = players.get(i);
-            NpcPanelView npcView = new NpcPanelView(npc);
+            NpcPanelView npcView = new NpcPanelView(npc, human);
+            // Recheck win when this NPC's vassal status changes (its lands may now count toward human)
+            npc.addVassalListener(() -> checkAndShowVictory(manager));
 
             ContextMenu menu = new ContextMenu();
             MenuItem attackItem = new MenuItem("Атаковать");
             attackItem.setOnAction(e -> new AttackDialog(ownerStage, manager, npc).show());
             MenuItem stealItem = new MenuItem("Украсть");
             stealItem.setOnAction(e -> new TheftDialog(ownerStage, manager, npc).show());
-            menu.getItems().addAll(attackItem, stealItem);
+            MenuItem giftItem = new MenuItem("Подарить...");
+            giftItem.setOnAction(e -> new GiftDialog(ownerStage, manager, human, npc).show());
+            menu.getItems().addAll(attackItem, stealItem, giftItem);
 
             npcView.setOnMouseClicked(e -> {
                 attackItem.setDisable(
-                    manager.getHumanPlayer().getPool().get(ResourceType.ATTACK) == 0
+                    human.getPool().get(ResourceType.ATTACK) == 0
                     || !manager.canHumanAttack(npc)
                 );
                 stealItem.setDisable(
-                    manager.getHumanPlayer().getPool().get(ResourceType.THEFT) == 0
+                    human.getPool().get(ResourceType.THEFT) == 0
                 );
+                giftItem.setDisable(npc.isVassal() || npc.isEliminated());
                 menu.show(npcView, e.getScreenX(), e.getScreenY());
             });
             npcView.setStyle(npcView.getStyle() + "-fx-cursor: hand;");
@@ -247,7 +302,7 @@ public class BoardView extends BorderPane {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        HBox buttons = new HBox(12, buildResourcePanel(manager.getPool()),
+        HBox buttons = new HBox(12, buildResourcePanel(manager.getPool(), manager.getHumanPlayer()),
                 buildVulnerabilityPanel(manager.getHumanPlayer()), spacer, landBtn, expandBtn, endTurnBtn);
         buttons.setAlignment(Pos.CENTER_LEFT);
         buttons.setPadding(new Insets(8, 20, 6, 20));
@@ -299,15 +354,17 @@ public class BoardView extends BorderPane {
         btn.setOnMouseEntered(e -> btn.setOpacity(0.75));
         btn.setOnMouseExited(e  -> btn.setOpacity(1.0));
 
-        // Update label and opacity whenever ATTACK pool changes
+        Runnable refreshLand = () -> {
+            btn.setText(landBtnLabel(manager));
+            boolean canAfford = manager.getPool().get(ResourceType.ATTACK)
+                                >= manager.getLandPurchaseCost();
+            btn.setOpacity(canAfford ? 1.0 : 0.55);
+        };
+        // Update when ATTACK pool changes OR when land purchase cost increments
         manager.getPool().getObservable().addListener(
-            (MapChangeListener<ResourceType, Integer>) c -> {
-                btn.setText(landBtnLabel(manager));
-                boolean canAfford = manager.getPool().get(ResourceType.ATTACK)
-                                    >= manager.getLandPurchaseCost();
-                btn.setOpacity(canAfford ? 1.0 : 0.55);
-            }
+            (MapChangeListener<ResourceType, Integer>) c -> refreshLand.run()
         );
+        manager.getHumanPlayer().addLandCostListener(refreshLand);
 
         btn.setOnAction(e -> openLandShop(manager));
         return btn;
@@ -345,6 +402,8 @@ public class BoardView extends BorderPane {
         manager.getPool().getObservable().addListener(
             (MapChangeListener<ResourceType, Integer>) c -> refresh.run()
         );
+        // Also refresh when expansion cost increments (fires after the increment)
+        manager.getHumanPlayer().addExpansionCostListener(refresh);
 
         btn.setOnAction(e -> {
             boolean canExpand = manager.getPool().get(ResourceType.CONTROL)
@@ -368,17 +427,33 @@ public class BoardView extends BorderPane {
         LandShopDialog dialog = new LandShopDialog(
             ownerStage,
             manager,
-            boughtLand -> {
-                if (manager.checkWin()) {
-                    Alert alert = new Alert(Alert.AlertType.INFORMATION);
-                    alert.setTitle("Победа!");
-                    alert.setHeaderText(null);
-                    alert.setContentText("Победа! Вы контролируете 5 земель!");
-                    alert.showAndWait();
-                }
-            }
+            boughtLand -> checkAndShowConditionMet(manager)
         );
         dialog.show();
+    }
+
+    /** Called when a land is purchased — shows which goal was reached. */
+    private void checkAndShowConditionMet(DeckManager manager) {
+        winConditionRefresher.run();
+        if (manager.checkWin()) {
+            Alert alert = new Alert(Alert.AlertType.INFORMATION);
+            alert.setTitle("Цель достигнута!");
+            alert.setHeaderText(null);
+            alert.setContentText(manager.getWinMessage());
+            alert.showAndWait();
+        }
+    }
+
+    /** Called when vassal status changes — announces overall victory. */
+    private void checkAndShowVictory(DeckManager manager) {
+        winConditionRefresher.run();
+        if (manager.checkWin()) {
+            Alert alert = new Alert(Alert.AlertType.INFORMATION);
+            alert.setTitle("Победа!");
+            alert.setHeaderText(null);
+            alert.setContentText("Вы победили!");
+            alert.showAndWait();
+        }
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

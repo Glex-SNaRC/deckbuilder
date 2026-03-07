@@ -22,7 +22,7 @@ import model.ResourceType;
  */
 public class NpcPanelView extends VBox {
 
-    public NpcPanelView(PseudoPlayer npc) {
+    public NpcPanelView(PseudoPlayer npc, PseudoPlayer human) {
         super(10);
         setPadding(new Insets(14, 14, 14, 14));
         setPrefWidth(180);
@@ -67,6 +67,29 @@ public class NpcPanelView extends VBox {
         vassalLabel.setAlignment(Pos.CENTER);
         npc.addVassalListener(() -> vassalLabel.setText(vassalText(npc)));
 
+        // ── Influence (diplomacy) ──────────────────────────────────────────────
+        String donorId = String.valueOf(human.getId());
+        Label influenceLabel = new Label(influenceText(npc, donorId));
+        influenceLabel.setStyle(
+            "-fx-text-fill: #7ec8e3;"
+          + "-fx-font-size: 10;"
+        );
+        influenceLabel.setMaxWidth(Double.MAX_VALUE);
+        influenceLabel.setAlignment(Pos.CENTER);
+        Runnable refreshInfluence = () -> {
+            if (!npc.isVassal() && !npc.isEliminated()) {
+                influenceLabel.setText(influenceText(npc, donorId));
+                influenceLabel.setVisible(true);
+                influenceLabel.setManaged(true);
+            } else {
+                influenceLabel.setVisible(false);
+                influenceLabel.setManaged(false);
+            }
+        };
+        npc.addInfluenceListener(refreshInfluence);
+        npc.addVassalListener(refreshInfluence);
+        refreshInfluence.run();
+
         // ── Deck pair: character cards + land cards ───────────────────────────
         HBox miniDeck = buildDecksRow(npc);
 
@@ -97,6 +120,7 @@ public class NpcPanelView extends VBox {
             nameLabel,
             hpLabel,
             vassalLabel,
+            influenceLabel,
             sep(),
             miniDeck,
             sep(),
@@ -190,6 +214,11 @@ public class NpcPanelView extends VBox {
 
     private String hpText(PseudoPlayer npc) {
         return "\u2665 HP: " + npc.getHitPoints() + " / " + npc.getMaxHitPoints();
+    }
+
+    private String influenceText(PseudoPlayer npc, String donorId) {
+        return "\u29c6 \u0412\u043b\u0438\u044f\u043d\u0438\u0435: " + npc.getInfluenceFrom(donorId)
+             + " / " + npc.getAutonomy();
     }
 
     private String vassalText(PseudoPlayer npc) {

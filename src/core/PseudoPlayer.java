@@ -11,7 +11,9 @@ import zones.*;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableMap;
 
@@ -64,6 +66,12 @@ public class PseudoPlayer {
     private final List<PseudoPlayer> vassals = new ArrayList<>();
     private final List<Runnable> vassalListeners = new ArrayList<>();
 
+    // ── Diplomacy state ───────────────────────────────────────────────────────
+    private int autonomy = 3; // influence threshold to become a vassal diplomatically
+    private final Map<String, Integer>       influence        = new HashMap<>(); // playerId → influence level
+    private final Map<ResourceType, Integer> giftCosts        = new HashMap<>(); // resource → internal gift cost
+    private final List<Runnable>             influenceListeners = new ArrayList<>();
+
     /** Cards played during the current/most recent turn. */
     private final List<Card> lastPlayedCards = new ArrayList<>();
 
@@ -99,6 +107,9 @@ public class PseudoPlayer {
         this.canExpandHands = canExpandHands;
         this.canBuy         = canBuyCards;
         this.human          = human;
+        giftCosts.put(ResourceType.FOOD,  1);
+        giftCosts.put(ResourceType.GOLD,  1);
+        giftCosts.put(ResourceType.LABOR, 1);
     }
 
     // ── Setup ─────────────────────────────────────────────────────────────────
@@ -289,14 +300,25 @@ public class PseudoPlayer {
         return landDrawPile.size() + landHand.size() + landDiscardPile.size();
     }
 
-    public int  getLandPurchaseCost()        { return landPurchaseCost; }
-    public void setLandPurchaseCost(int n)   { this.landPurchaseCost = n; }
-    public void incrementLandCost()          { landPurchaseCost++; }
-    public int  getLandHandSize()            { return landHandSize; }
-    public void setLandHandSize(int n)       { this.landHandSize = n; }
-    public int  getExpansionCost()           { return expansionCost; }
-    public void setExpansionCost(int n)      { this.expansionCost = n; }
-    public void incrementExpansionCost()     { expansionCost++; }
+    private final List<Runnable> landCostListeners      = new ArrayList<>();
+    private final List<Runnable> expansionCostListeners = new ArrayList<>();
+
+    public int  getLandPurchaseCost()      { return landPurchaseCost; }
+    public void setLandPurchaseCost(int n) { this.landPurchaseCost = n; }
+    public void incrementLandCost() {
+        landPurchaseCost++;
+        landCostListeners.forEach(Runnable::run);
+    }
+    public int  getLandHandSize()          { return landHandSize; }
+    public void setLandHandSize(int n)     { this.landHandSize = n; }
+    public int  getExpansionCost()         { return expansionCost; }
+    public void setExpansionCost(int n)    { this.expansionCost = n; }
+    public void incrementExpansionCost() {
+        expansionCost++;
+        expansionCostListeners.forEach(Runnable::run);
+    }
+    public void addLandCostListener(Runnable r)      { landCostListeners.add(r); }
+    public void addExpansionCostListener(Runnable r) { expansionCostListeners.add(r); }
 
     public DrawPile    getLandDrawPile()    { return landDrawPile; }
     public DiscardPile getLandHand()        { return landHand; }
@@ -362,6 +384,44 @@ public class PseudoPlayer {
     }
 
     public void addVassalListener(Runnable r) { vassalListeners.add(r); }
+
+    // ── Diplomacy ─────────────────────────────────────────────────────────────
+
+    public int getAutonomy() { return autonomy; }
+    public void setAutonomy(int autonomy) { this.autonomy = autonomy; }
+
+    /** Current influence of player {@code playerId} over this player. */
+    public int getInfluenceFrom(String playerId) {
+        return influence.getOrDefault(playerId, 0);
+    }
+
+    /**
+     * Add {@code amount} influence from {@code lord} to this player.
+     * If the accumulated influence reaches {@link #autonomy}, this player
+     * becomes a vassal of {@code lord} diplomatically.
+     */
+    public void addInfluence(String playerId, int amount, PseudoPlayer lord) {
+        int current = influence.getOrDefault(playerId, 0) + amount;
+        influence.put(playerId, current);
+        influenceListeners.forEach(Runnable::run);
+        if (current >= autonomy && !isVassal && !eliminated) {
+            clearSuzerain();
+            setVassalOf(lord);
+        }
+    }
+
+    /** Internal base cost to gift {@code resource} to this player (starts at 1, rises each gift). */
+    public int getInternalGiftCost(ResourceType resource) {
+        return giftCosts.getOrDefault(resource, 1);
+    }
+
+    /** Increment internal gift cost for {@code resource} by 1 after a successful gift. */
+    public void incrementGiftCost(ResourceType resource) {
+        giftCosts.put(resource, giftCosts.getOrDefault(resource, 1) + 1);
+    }
+
+    /** Register a callback fired whenever influence toward this player changes. */
+    public void addInfluenceListener(Runnable r) { influenceListeners.add(r); }
 
     private boolean canAffordWithSuzerain(Cost cost) {
         for (var entry : cost.getAmounts().entrySet()) {

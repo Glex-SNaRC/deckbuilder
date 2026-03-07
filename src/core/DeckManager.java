@@ -6,6 +6,8 @@ import model.Cost;
 import model.PseudoPlayerTemplate;
 import model.ResourcePool;
 import model.ResourceType;
+import model.WinCondition;
+import model.WinScenario;
 import zones.*;
 
 import java.util.ArrayList;
@@ -34,6 +36,7 @@ public class DeckManager {
     private       List<CardTemplate>              landTemplates = new ArrayList<>();
     private final Map<String, PseudoPlayerTemplate> playerTemplates;
     private final Map<String, CardTemplate>         cardLibrary;
+    private       WinScenario                        winScenario;
 
     /**
      * Initialise the game with the full template registries.
@@ -224,9 +227,27 @@ public class DeckManager {
         return true;
     }
 
-    public int     getLandPurchaseCost() { return getHumanPlayer().getLandPurchaseCost(); }
-    public int     getLandCount()        { return getHumanPlayer().getLandCount(); }
-    public boolean checkWin()            { return getHumanPlayer().getTotalLandCount() >= 5; }
+    public int     getLandPurchaseCost()  { return getHumanPlayer().getLandPurchaseCost(); }
+    public int     getLandCount()         { return getHumanPlayer().getLandCount(); }
+    public void    setWinScenario(WinScenario s) { this.winScenario = s; }
+    public WinScenario getWinScenario()          { return winScenario; }
+
+    public boolean checkWin() {
+        if (winScenario == null) return getHumanPlayer().getTotalLandCount() >= 5;
+        return winScenario.evaluate(getHumanPlayer(), turnManager.getPlayers());
+    }
+
+    public String getWinMessage() {
+        if (winScenario != null) {
+            WinCondition matched = winScenario.getMatchedCondition(
+                    getHumanPlayer(), turnManager.getPlayers());
+            if (matched != null && matched.description != null && !matched.description.isBlank())
+                return matched.description;
+            if (!winScenario.description.isBlank())
+                return winScenario.description;
+        }
+        return "Вы контролируете 5 земель!";
+    }
 
     public int getExpansionCost() { return getHumanPlayer().getExpansionCost(); }
 
@@ -278,6 +299,36 @@ public class DeckManager {
             + (stolen > 0 ? ", украдено: " + stolen + " Золото" : ""));
     }
 
+    // ── Diplomacy / gifts ─────────────────────────────────────────────────────
+
+    /**
+     * Full cost to gift {@code resource} from {@code donor} to {@code target}.
+     * Formula: internal base cost (per resource, rises with each gift) + donor's vassal count.
+     */
+    public int getGiftCost(PseudoPlayer donor, PseudoPlayer target, ResourceType resource) {
+        return target.getInternalGiftCost(resource) + donor.getVassals().size();
+    }
+
+    /**
+     * Donor spends resources to gift to target, raising donor's influence on target by 1.
+     * If influence reaches target's autonomy, target becomes donor's vassal diplomatically.
+     * Returns false (no side effects) if donor cannot afford the cost.
+     */
+    public boolean giftToPlayer(PseudoPlayer donor, PseudoPlayer target, ResourceType resource) {
+        int cost = getGiftCost(donor, target, resource);
+        Cost c = new Cost(Map.of(resource, cost));
+        if (!donor.getPool().canAfford(c)) return false;
+        donor.getPool().deduct(c);
+        target.addInfluence(String.valueOf(donor.getId()), 1, donor);
+        target.incrementGiftCost(resource);
+        logger.log("Подарок: " + resource.getDisplayName() + " \u00d7" + cost
+                   + " \u043e\u0442 " + donor.getDisplayName()
+                   + " \u2192 " + target.getDisplayName()
+                   + " (\u0412\u043b\u0438\u044f\u043d\u0438\u0435: " + target.getInfluenceFrom(String.valueOf(donor.getId()))
+                   + "/" + target.getAutonomy() + ")");
+        return true;
+    }
+
     /** Increase the human player's character hand size by 1, spending CONTROL equal to expansion cost. */
     public void expandHandSize() {
         PseudoPlayer human = getHumanPlayer();
@@ -302,7 +353,7 @@ public class DeckManager {
     public Hand         getHand()        { return current().getHand(); }
     public DiscardPile  getDiscardPile() { return current().getDiscardPile(); }
     public ExilePile    getExilePile()   { return current().getExilePile(); }
-    public ResourcePool getPool()        { return current().getPool(); }
+    public ResourcePool getPool()        { return getHumanPlayer().getPool(); }
     public DrawPile     getShopDeck()    { return shop.getShopDeck(); }
     public TradingRow   getTradingRow()  { return shop.getTradingRow(); }
 

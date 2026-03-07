@@ -33,6 +33,8 @@ javac ^
   src\zones\TradingRow.java ^
   src\core\PseudoPlayer.java ^
   src\model\PseudoPlayerTemplate.java ^
+  src\model\WinCondition.java ^
+  src\model\WinScenario.java ^
   src\core\CardLoader.java ^
   src\core\Shop.java ^
   src\core\GameLogger.java ^
@@ -53,6 +55,7 @@ javac ^
   src\ui\ExpandDialog.java ^
   src\ui\AttackDialog.java ^
   src\ui\TheftDialog.java ^
+  src\ui\GiftDialog.java ^
   src\ui\LogView.java ^
   src\ui\BoardView.java ^
   src\ui\MainApp.java

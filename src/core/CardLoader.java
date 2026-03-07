@@ -6,6 +6,7 @@ import model.Card;
 import model.CardRef;
 import model.CardTemplate;
 import model.PseudoPlayerTemplate;
+import model.WinScenario;
 
 import java.io.File;
 import java.io.IOException;
@@ -117,6 +118,15 @@ public class CardLoader {
             new File(path),
             new TypeReference<List<CardTemplate>>() {}
         );
+    }
+
+    // ── Win scenario loading ──────────────────────────────────────────────
+
+    /**
+     * Load a {@link WinScenario} from a JSON file (e.g. win_scenario.json).
+     */
+    public static WinScenario loadWinScenario(String path) throws IOException {
+        return MAPPER.readValue(new File(path), WinScenario.class);
     }
 
     // ── Legacy single-file loading ────────────────────────────────────────────
