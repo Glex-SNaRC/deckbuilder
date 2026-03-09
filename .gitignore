@@ -13,3 +13,6 @@ Thumbs.db
 
 # Miscellaneous scratch files
 misc/
+
+# Claude Code internal data
+.claude/
