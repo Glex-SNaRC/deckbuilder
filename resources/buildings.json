@@ -1,0 +1,94 @@
+[
+  {
+    "id": "Patrimony",
+    "name": "Вотчина",
+    "type": "Постройка",
+    "description": "+1 Еда, +1 Золото, +1 Контроль",
+    "color": "#3A2A5A",
+    "buyCost": {},
+    "playCost": {},
+    "effects": [
+      {"type": "ADD", "resource": "FOOD",    "amount": 1},
+      {"type": "ADD", "resource": "GOLD",    "amount": 1},
+      {"type": "ADD", "resource": "CONTROL", "amount": 1}
+    ]
+  },
+  {
+    "id": "Farm",
+    "name": "Ферма",
+    "type": "Постройка",
+    "description": "+2 Еды (покупка: 1 Равнина из руки)",
+    "color": "#3A2A5A",
+    "buyCost": {"LABOR": 3},
+    "landBuyCost": {"Plain": 1},
+    "playCost": {"GOLD": 1},
+    "effects": [
+      {"type": "ADD", "resource": "FOOD", "amount": 2}
+    ]
+  },
+  {
+    "id": "Field",
+    "name": "Поле",
+    "type": "Постройка",
+    "description": "+1 Еда за каждую Равнину в руке, расходует все Равнины (покупка: 2 Равнины из руки)",
+    "color": "#3A2A5A",
+    "buyCost": {"LABOR": 3},
+    "landBuyCost": {"Plain": 2},
+    "playCost": {"LABOR": 1},
+    "effects": [
+      {"type": "LAND_SYNERGY", "landType": "Plain", "mode": "per_land", "resource": "FOOD", "amount": 1}
+    ]
+  },
+  {
+    "id": "LumberCamp",
+    "name": "Лесопилка",
+    "type": "Постройка",
+    "description": "+1 Труд за каждый Лес в руке, расходует все Леса (покупка: 1 Лес из руки)",
+    "color": "#3A2A5A",
+    "buyCost": {"LABOR": 3},
+    "landBuyCost": {"Forest": 1},
+    "playCost": {"FOOD": 1},
+    "effects": [
+      {"type": "LAND_SYNERGY", "landType": "Forest", "mode": "per_land", "resource": "LABOR", "amount": 1}
+    ]
+  },
+  {
+    "id": "HunterCamp",
+    "name": "Лагерь охотников",
+    "type": "Постройка",
+    "description": "+1 Еда если есть Лес в руке, расходует 1 Лес (покупка: 1 Лес из руки)",
+    "color": "#3A2A5A",
+    "buyCost": {"LABOR": 3},
+    "landBuyCost": {"Forest": 1},
+    "playCost": {},
+    "effects": [
+      {"type": "LAND_SYNERGY", "landType": "Forest", "mode": "check", "resource": "FOOD", "amount": 1}
+    ]
+  },
+  {
+    "id": "Mine",
+    "name": "Шахта",
+    "type": "Постройка",
+    "description": "+2 Золота если есть Гора в руке, расходует 1 Гору (покупка: 1 Гора из руки)",
+    "color": "#3A2A5A",
+    "buyCost": {"LABOR": 3},
+    "landBuyCost": {"Mountain": 1},
+    "playCost": {"LABOR": 1},
+    "effects": [
+      {"type": "LAND_SYNERGY", "landType": "Mountain", "mode": "check", "resource": "GOLD", "amount": 2}
+    ]
+  },
+  {
+    "id": "Wall",
+    "name": "Стена",
+    "type": "Постройка",
+    "description": "+1 Защита (покупка: любые 3 земли из руки)",
+    "color": "#3A2A5A",
+    "buyCost": {},
+    "landBuyCost": {"any": 3},
+    "playCost": {},
+    "effects": [
+      {"type": "ADD", "resource": "DEFENSE", "amount": 1}
+    ]
+  }
+]

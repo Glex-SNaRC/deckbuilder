@@ -5,6 +5,7 @@ import zones.Zone;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Represents a single card instance in play.
@@ -28,6 +29,9 @@ public class Card {
     private final String subclass;
     private final String clan;
 
+    /** Land type requirements for building purchase (e.g. {"Plain": 1}). Null = none. */
+    private final Map<String, Integer> landBuyCost;
+
     private Zone    zone;
     private boolean faceUp;
     private boolean blocked = false;
@@ -36,6 +40,14 @@ public class Card {
                 String type, String description, String imagePath, String color,
                 List<CardEffect> effects, int rank, String cardClass, String subclass,
                 String clan) {
+        this(id, name, buyCost, playCost, type, description, imagePath, color,
+             effects, rank, cardClass, subclass, clan, null);
+    }
+
+    public Card(String id, String name, Cost buyCost, Cost playCost,
+                String type, String description, String imagePath, String color,
+                List<CardEffect> effects, int rank, String cardClass, String subclass,
+                String clan, Map<String, Integer> landBuyCost) {
         this.id          = id;
         this.name        = name;
         this.buyCost     = buyCost  != null ? buyCost  : Cost.free();
@@ -51,6 +63,7 @@ public class Card {
         this.cardClass   = cardClass;
         this.subclass    = subclass;
         this.clan        = clan;
+        this.landBuyCost = landBuyCost;
         this.faceUp = false;
     }
 
@@ -69,6 +82,7 @@ public class Card {
     public String           getCardClass()   { return cardClass; }
     public String           getSubclass()    { return subclass; }
     public String           getClan()        { return clan; }
+    public Map<String, Integer> getLandBuyCost() { return landBuyCost; }
 
     public Zone    getZone()             { return zone; }
     public void    setZone(Zone zone)    { this.zone = zone; }

@@ -30,6 +30,9 @@ public class PseudoPlayerTemplate {
     public int           init_expand_cost_land = 1;
     public int           init_expand_cost_hand = 3;
     public int           autonomy              = 3; // diplomatic vassal threshold
+    public int           buildingHandSize      = 1;
+    public List<CardRef> startBuildingRefs;         // null = no starting buildings
+    public List<CardRef> startLandRefs;             // null = no starting lands
     public List<CardRef> deck;
 
     /**
@@ -67,6 +70,7 @@ public class PseudoPlayerTemplate {
         p.setLandPurchaseCost(init_expand_cost_land);
         p.setExpansionCost(init_expand_cost_hand);
         p.setAutonomy(autonomy);
+        p.setBuildingHandSize(buildingHandSize);
         return p;
     }
 

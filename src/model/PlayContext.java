@@ -3,6 +3,7 @@ package model;
 import java.util.List;
 import java.util.Map;
 import zones.TradingRow;
+import zones.Zone;
 
 /**
  * Context passed to {@link model.effect.CardEffect#applyWithContext} so that
@@ -18,11 +19,15 @@ import zones.TradingRow;
  * <p>{@code tradingRow} is the shared shop trading row, used by UNRELIABLE
  * effects to apply the block/unblock mechanic. May be null for AI players
  * that do not have a shop reference wired in.
+ *
+ * <p>{@code landHand} is the current player's land hand zone, used by
+ * LAND_SYNERGY building effects that consume land cards. May be null.
  */
 public record PlayContext(
     ResourcePool          pool,
     Card                  cardBeingPlayed,
     Map<String, Integer>  vulnerabilityTags,
     List<Card>            playedThisTurn,
-    TradingRow            tradingRow
+    TradingRow            tradingRow,
+    Zone                  landHand
 ) {}

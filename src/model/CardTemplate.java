@@ -5,6 +5,8 @@ import model.effect.AddEffect;
 import model.effect.CardEffect;
 import model.effect.ClassSynergyEffect;
 import model.effect.ConvertEffect;
+import model.effect.LandSynergyEffect;
+import model.effect.ThresholdEffect;
 import model.effect.TribalSynergyEffect;
 import model.effect.UnreliableEffect;
 
@@ -50,6 +52,8 @@ public class CardTemplate {
     /** Map from ResourceType name (e.g. "FOOD") to amount. Null = free. */
     public Map<String, Integer> buyCost;
     public Map<String, Integer> playCost;
+    /** Map from land base-id (e.g. "Plain") to required count. Used for building purchase. */
+    public Map<String, Integer> landBuyCost;
 
     /**
      * Raw effect descriptors from JSON.
@@ -88,7 +92,8 @@ public class CardTemplate {
             rank,
             cardClass,
             subclass,
-            effectiveClan
+            effectiveClan,
+            landBuyCost
         );
     }
 
@@ -147,6 +152,21 @@ public class CardTemplate {
                     ((String) m.get("resource")).toUpperCase());
                 int amount = ((Number) m.get("amount")).intValue();
                 return new TribalSynergyEffect(mode, res, amount);
+            }
+            case "THRESHOLD": {
+                int threshold = ((Number) m.get("threshold")).intValue();
+                ResourceType res = ResourceType.valueOf(
+                    ((String) m.get("resource")).toUpperCase());
+                int amount = ((Number) m.get("amount")).intValue();
+                return new ThresholdEffect(threshold, res, amount);
+            }
+            case "LAND_SYNERGY": {
+                String landType = (String) m.get("landType");
+                String mode = (String) m.get("mode");
+                ResourceType res = ResourceType.valueOf(
+                    ((String) m.get("resource")).toUpperCase());
+                int amount = ((Number) m.get("amount")).intValue();
+                return new LandSynergyEffect(landType, mode, res, amount);
             }
             default:
                 throw new IllegalArgumentException("Unknown effect type: " + type);

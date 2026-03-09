@@ -9,6 +9,10 @@
         "init_expand_cost_land": 1,
         "canExpandHands": true,
         "init_expand_cost_hand": 1,
+        "buildingHandSize": 1,
+        "startBuildingRefs": [
+            {"id": "Patrimony", "count": 1}
+        ],
         "deck": [
             {"id": "Villager", "count": 2},
             {"id": "Militia",  "count": 2},

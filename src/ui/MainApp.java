@@ -51,6 +51,20 @@ public class MainApp extends Application {
         String landsPath = System.getProperty("lands.json", "resources/lands.json");
         manager.setupLands(CardLoader.loadLandTemplates(landsPath));
 
+        // 5b. Load buildings
+        String buildingsLibPath = System.getProperty("buildings.json", "resources/buildings.json");
+        Map<String, CardTemplate> buildingLibrary = CardLoader.loadLibrary(buildingsLibPath);
+        String buildingsShopPath = System.getProperty("base_buildings.json", "resources/base_buildings.json");
+        List<Card> buildingShopCards = CardLoader.loadFromRefs(buildingsShopPath, buildingLibrary);
+        manager.setupBuildings(buildingShopCards);
+
+        // 5c. Setup starting buildings from human player template
+        model.PseudoPlayerTemplate humanTmpl = ppTemplates.get("BasicDeck");
+        if (humanTmpl.startBuildingRefs != null && !humanTmpl.startBuildingRefs.isEmpty()) {
+            List<Card> startBuildings = CardLoader.loadFromRefs(humanTmpl.startBuildingRefs, buildingLibrary);
+            manager.getHumanPlayer().setupBuildings(startBuildings);
+        }
+
         // 6. Load win scenario
         String scenarioPath = System.getProperty("win_scenario.json", "resources/win_scenario.json");
         try {
@@ -89,6 +103,7 @@ public class MainApp extends Application {
 
         // Draw opening hand according to player's hand size
         manager.drawCards(manager.getHumanPlayer().getHandSize());
+        manager.getHumanPlayer().drawBuildings();
     }
 
     public static void main(String[] args) {

@@ -212,7 +212,9 @@ public class BoardView extends BorderPane {
     }
 
     private TabPane buildTabPane(DeckManager manager) {
-        Tab shopTab = new Tab("Магазин", new TradingRowView(manager));
+        VBox shopContent = new VBox(0, new TradingRowView(manager), new Separator(), new BuildingRowView(manager));
+        shopContent.setStyle("-fx-background-color: #141428;");
+        Tab shopTab = new Tab("Магазин", shopContent);
         shopTab.setClosable(false);
 
         Tab worldTab = new Tab("Мир", buildWorldView(manager));
@@ -309,10 +311,15 @@ public class BoardView extends BorderPane {
         buttons.setStyle("-fx-background-color: #0d0d1a;");
 
         // ── Hands (centred in the play field) ─────────────────────────────────
-        LandHandView lhv = new LandHandView(manager.getHumanPlayer());
-        HandView     hv  = new HandView(manager.getHand(), manager);
+        LandHandView     lhv = new LandHandView(manager.getHumanPlayer());
+        BuildingHandView bhv = new BuildingHandView(manager);
+        HandView         hv  = new HandView(manager.getHand(), manager);
 
-        VBox handsBox = new VBox(0, lhv, hv);
+        HBox.setHgrow(lhv, Priority.ALWAYS);
+        HBox.setHgrow(bhv, Priority.ALWAYS);
+        HBox landAndBuildingsRow = new HBox(0, lhv, bhv);
+
+        VBox handsBox = new VBox(0, landAndBuildingsRow, hv);
         handsBox.setAlignment(Pos.BOTTOM_CENTER);
 
         // ── Draw pile – bottom-left corner ────────────────────────────────────

@@ -43,6 +43,12 @@ public class PseudoPlayer {
     private int landPurchaseCost = 1;
     private int expansionCost    = 3;
 
+    // ── Building zones ────────────────────────────────────────────────────────
+    private final DrawPile    buildingDrawPile    = new DrawPile();
+    private final Hand        buildingHand        = new Hand();
+    private final DiscardPile buildingDiscardPile = new DiscardPile();
+    private int buildingHandSize = 1;
+
     private static int nextId = 1;
 
     private final int     id;
@@ -168,7 +174,7 @@ public class PseudoPlayer {
             }
         }
         lastPlayedCards.add(card);
-        PlayContext ctx = new PlayContext(pool, card, vulnerabilityTags, lastPlayedCards, tradingRow);
+        PlayContext ctx = new PlayContext(pool, card, vulnerabilityTags, lastPlayedCards, tradingRow, landHand);
         for (CardEffect effect : card.getEffects()) {
             effect.applyWithContext(ctx);
         }
@@ -193,7 +199,7 @@ public class PseudoPlayer {
             }
         }
         lastPlayedCards.add(card);
-        PlayContext ctx = new PlayContext(pool, card, vulnerabilityTags, lastPlayedCards, tradingRow);
+        PlayContext ctx = new PlayContext(pool, card, vulnerabilityTags, lastPlayedCards, tradingRow, landHand);
         for (CardEffect effect : card.getEffects()) {
             if (effect instanceof ConvertEffect ce) ce.applyBatches(pool, batches);
             else effect.applyWithContext(ctx);
@@ -262,11 +268,16 @@ public class PseudoPlayer {
     }
 
     /**
-     * Draw up to {@code landHandSize} land cards, apply their effects to the pool,
-     * and keep them in the land hand for display until the end of the turn.
-     * Reshuffles the land discard pile into the land draw pile if needed.
+     * Draw up to {@code landHandSize} land cards and keep them in the land hand
+     * for display until the end of the turn. Resource bonuses are applied via a
+     * threshold system: for each land type, all ThresholdEffects with
+     * {@code threshold <= count} are triggered once (cumulative).
+     *
+     * A single Лес gives nothing; two Леса trigger the 2+ bonus; three trigger
+     * both the 2+ and 3+ bonuses, etc.
      */
     public void autoPlayLands() {
+        // 1. Draw all land cards for this turn
         for (int i = 0; i < landHandSize; i++) {
             if (landDrawPile.isEmpty()) {
                 if (landDiscardPile.isEmpty()) break;
@@ -276,10 +287,35 @@ public class PseudoPlayer {
             if (land == null) break;
             land.setFaceUp(true);
             landHand.add(land);
-            for (model.effect.CardEffect effect : land.getEffects()) {
-                effect.apply(pool);
+        }
+
+        // 2. Group drawn cards by base type ("Plain_0" → "Plain")
+        Map<String, Integer> countByType = new java.util.LinkedHashMap<>();
+        Map<String, Card>    repByType   = new java.util.LinkedHashMap<>();
+        for (Card land : landHand.getCards()) {
+            String base = baseLandType(land.getId());
+            countByType.merge(base, 1, Integer::sum);
+            repByType.putIfAbsent(base, land);
+        }
+
+        // 3. For each type, fire cumulative ThresholdEffects where count >= threshold
+        for (Map.Entry<String, Integer> entry : countByType.entrySet()) {
+            int  count = entry.getValue();
+            Card rep   = repByType.get(entry.getKey());
+            for (model.effect.CardEffect effect : rep.getEffects()) {
+                if (effect instanceof model.effect.ThresholdEffect te) {
+                    if (count >= te.getThreshold()) {
+                        pool.add(te.getResource(), te.getAmount());
+                    }
+                }
             }
         }
+    }
+
+    /** Strip trailing "_N" copyIndex suffix: "Plain_0" → "Plain". */
+    private static String baseLandType(String id) {
+        int i = id.lastIndexOf('_');
+        return (i >= 0) ? id.substring(0, i) : id;
     }
 
     /** Move all land hand cards to the land discard pile (call at end of turn). */
@@ -294,6 +330,101 @@ public class PseudoPlayer {
         cards.forEach(landDrawPile::add);
         landDrawPile.shuffle();
     }
+
+    // ── Building cards ────────────────────────────────────────────────────────
+
+    /**
+     * Load starting buildings into the building discard pile so they enter
+     * the draw-discard cycle starting on the first draw.
+     */
+    public void setupBuildings(List<Card> cards) {
+        cards.forEach(buildingDiscardPile::discard);
+    }
+
+    /** Draw up to {@code buildingHandSize} building cards for this turn. */
+    public void drawBuildings() {
+        for (int i = 0; i < buildingHandSize; i++) {
+            if (buildingDrawPile.isEmpty()) {
+                if (buildingDiscardPile.isEmpty()) break;
+                reshuffleBuildingDiscard();
+            }
+            Card c = buildingDrawPile.draw();
+            if (c != null) {
+                c.setFaceUp(true);
+                buildingHand.add(c);
+            }
+        }
+    }
+
+    /** Move all building hand cards to the building discard pile (call at end of turn).
+     *  Free-cost buildings are kept in hand permanently — they are skipped here. */
+    public void discardBuildingHand() {
+        new ArrayList<>(buildingHand.getCards()).forEach(c -> {
+            if (c.getPlayCost().isEmpty()) return; // permanent — stays in hand
+            buildingHand.remove(c);
+            buildingDiscardPile.discard(c);
+        });
+    }
+
+    /**
+     * Auto-play every free-cost building currently in the building hand.
+     * Effects fire and lands are consumed normally, but the building itself
+     * stays in the hand (it is not moved to the discard pile).
+     * Call after {@link #autoPlayLands()} and {@link #drawBuildings()}.
+     */
+    public void autoPlayFreeBuildings() {
+        for (Card card : new ArrayList<>(buildingHand.getCards())) {
+            if (!card.getPlayCost().isEmpty()) continue;
+            List<Card> landsBefore = new ArrayList<>(landHand.getCards());
+            PlayContext ctx = new PlayContext(pool, card, vulnerabilityTags, lastPlayedCards, tradingRow, landHand);
+            for (CardEffect effect : card.getEffects()) {
+                effect.applyWithContext(ctx);
+            }
+            for (Card land : landsBefore) {
+                if (!landHand.getCards().contains(land)) {
+                    landDiscardPile.discard(land);
+                }
+            }
+            // building stays in hand — not discarded
+        }
+    }
+
+    private void reshuffleBuildingDiscard() {
+        List<Card> cards = buildingDiscardPile.takeAll();
+        cards.forEach(c -> c.setFaceUp(false));
+        cards.forEach(buildingDrawPile::add);
+        buildingDrawPile.shuffle();
+    }
+
+    /**
+     * Activate a building from the building hand: deduct play cost, apply effects
+     * (with landHand context for LAND_SYNERGY), move to building discard.
+     * Returns false (no side effects) if the pool cannot afford the play cost.
+     */
+    public boolean playBuilding(Card card) {
+        if (!pool.canAfford(card.getPlayCost())) return false;
+        pool.deduct(card.getPlayCost());
+        List<Card> landsBefore = new ArrayList<>(landHand.getCards());
+        PlayContext ctx = new PlayContext(pool, card, vulnerabilityTags, lastPlayedCards, tradingRow, landHand);
+        for (CardEffect effect : card.getEffects()) {
+            effect.applyWithContext(ctx);
+        }
+        // Lands consumed by effects → land discard pile (so they return next turn)
+        for (Card land : landsBefore) {
+            if (!landHand.getCards().contains(land)) {
+                landDiscardPile.discard(land);
+            }
+        }
+        buildingHand.remove(card);
+        buildingDiscardPile.discard(card);
+        return true;
+    }
+
+    public int  getBuildingHandSize()           { return buildingHandSize; }
+    public void setBuildingHandSize(int n)      { this.buildingHandSize = n; }
+    public DrawPile    getBuildingDrawPile()    { return buildingDrawPile; }
+    public Hand        getBuildingHand()        { return buildingHand; }
+    public DiscardPile getBuildingDiscardPile() { return buildingDiscardPile; }
 
     /** Total land cards owned across all land zones. */
     public int getLandCount() {

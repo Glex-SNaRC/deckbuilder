@@ -22,6 +22,8 @@ javac ^
   src\model\effect\UnreliableEffect.java ^
   src\model\effect\ClassSynergyEffect.java ^
   src\model\effect\TribalSynergyEffect.java ^
+  src\model\effect\ThresholdEffect.java ^
+  src\model\effect\LandSynergyEffect.java ^
   src\model\CardRef.java ^
   src\model\Card.java ^
   src\model\CardTemplate.java ^
@@ -48,8 +50,10 @@ javac ^
   src\ui\ExilePileView.java ^
   src\ui\HandView.java ^
   src\ui\TradingRowView.java ^
+  src\ui\BuildingRowView.java ^
   src\ui\NpcPanelView.java ^
   src\ui\LandHandView.java ^
+  src\ui\BuildingHandView.java ^
   src\ui\LandShopDialog.java ^
   src\ui\ConvertDialog.java ^
   src\ui\ExpandDialog.java ^

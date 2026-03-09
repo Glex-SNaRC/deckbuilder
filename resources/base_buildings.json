@@ -1,0 +1,8 @@
+[
+  {"id": "Farm",       "count": 2},
+  {"id": "Field",      "count": 2},
+  {"id": "LumberCamp", "count": 2},
+  {"id": "HunterCamp", "count": 2},
+  {"id": "Mine",       "count": 2},
+  {"id": "Wall",       "count": 3}
+]

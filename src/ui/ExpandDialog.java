@@ -57,7 +57,13 @@ public class ExpandDialog {
             () -> { manager.expandLandHandSize(); dialog.close(); }
         );
 
-        HBox options = new HBox(20, handOption, landOption);
+        VBox buildingOption = makeOption(
+            "Рука построек +1",
+            "Текущий размер: " + manager.getHumanPlayer().getBuildingHandSize(),
+            () -> { manager.expandBuildingHandSize(); dialog.close(); }
+        );
+
+        HBox options = new HBox(20, handOption, landOption, buildingOption);
         options.setAlignment(Pos.CENTER);
 
         Button cancelBtn = new Button("Отмена");

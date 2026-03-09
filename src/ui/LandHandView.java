@@ -33,6 +33,7 @@ public class LandHandView extends ZoneView {
         setAlignment(Pos.TOP_LEFT);
         setSpacing(2);
         setPadding(new Insets(6, 0, 2, 0));
+        setMaxWidth(Double.MAX_VALUE);
         setStyle("-fx-background-color: rgba(0,60,0,0.15);");
         getChildren().addAll(titleLabel, cardsBox);
 

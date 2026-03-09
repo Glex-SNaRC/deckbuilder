@@ -4,14 +4,12 @@
     "name": "Равнина",
     "playCost": {},
     "type": "Земля",
-    "description": "+2 Еды",
+    "description": "1+: +1 Еда; 2+: ещё +1 Еда; 3+: ещё +2 Еды",
     "color": "#753b14",
     "effects": [
-      {
-        "type": "ADD",
-        "resource": "FOOD",
-        "amount": 2
-      }
+      {"type": "THRESHOLD", "threshold": 1, "resource": "FOOD", "amount": 1},
+      {"type": "THRESHOLD", "threshold": 2, "resource": "FOOD", "amount": 1},
+      {"type": "THRESHOLD", "threshold": 3, "resource": "FOOD", "amount": 2}
     ]
   },
   {
@@ -19,14 +17,15 @@
     "name": "Лес",
     "playCost": {},
     "type": "Земля",
-    "description": "+1 Труд",
+    "description": "2+: +1 Еда +1 Труд; 3+: ещё +1 Еда +1 Труд; 4+: ещё +1 Еда +1 Труд",
     "color": "#753b14",
     "effects": [
-      {
-        "type": "ADD",
-        "resource": "LABOR",
-        "amount": 1
-      }
+      {"type": "THRESHOLD", "threshold": 2, "resource": "FOOD",  "amount": 1},
+      {"type": "THRESHOLD", "threshold": 2, "resource": "LABOR", "amount": 1},
+      {"type": "THRESHOLD", "threshold": 3, "resource": "FOOD",  "amount": 1},
+      {"type": "THRESHOLD", "threshold": 3, "resource": "LABOR", "amount": 1},
+      {"type": "THRESHOLD", "threshold": 4, "resource": "FOOD",  "amount": 1},
+      {"type": "THRESHOLD", "threshold": 4, "resource": "LABOR", "amount": 1}
     ]
   },
   {
@@ -34,14 +33,14 @@
     "name": "Гора",
     "playCost": {},
     "type": "Земля",
-    "description": "+1 Золото",
+    "description": "2+: +1 Золото; 3+: ещё +1 Золото +1 Труд; 4+: ещё +1 Золото +1 Труд",
     "color": "#753b14",
     "effects": [
-      {
-        "type": "ADD",
-        "resource": "GOLD",
-        "amount": 1
-      }
+      {"type": "THRESHOLD", "threshold": 2, "resource": "GOLD",  "amount": 1},
+      {"type": "THRESHOLD", "threshold": 3, "resource": "GOLD",  "amount": 1},
+      {"type": "THRESHOLD", "threshold": 3, "resource": "LABOR", "amount": 1},
+      {"type": "THRESHOLD", "threshold": 4, "resource": "GOLD",  "amount": 1},
+      {"type": "THRESHOLD", "threshold": 4, "resource": "LABOR", "amount": 1}
     ]
   },
   {
@@ -49,14 +48,12 @@
     "name": "Пустошь",
     "playCost": {},
     "type": "Земля",
-    "description": "+1 Контроль",
+    "description": "3+: +1 Контроль; 4+: ещё +1 Золото; 5+: ещё +1 Золото",
     "color": "#753b14",
     "effects": [
-      {
-        "type": "ADD",
-        "resource": "CONTROL",
-        "amount": 1
-      }
+      {"type": "THRESHOLD", "threshold": 3, "resource": "CONTROL", "amount": 1},
+      {"type": "THRESHOLD", "threshold": 4, "resource": "GOLD",    "amount": 1},
+      {"type": "THRESHOLD", "threshold": 5, "resource": "GOLD",    "amount": 1}
     ]
   }
 ]

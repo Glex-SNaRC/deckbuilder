@@ -67,6 +67,7 @@ public class TurnManager {
         int leftoverAttack = p.getPool().get(ResourceType.ATTACK);
         p.discardHand();
         p.discardLandHand();
+        p.discardBuildingHand();
         if (p.isVassal()) p.payTribute();
         p.resetPool();
         p.getVulnerabilityTags().clear();
@@ -74,6 +75,8 @@ public class TurnManager {
             p.getPool().add(ResourceType.DEFENSE, leftoverAttack);
         p.drawCards(p.getHandSize());
         p.autoPlayLands();
+        p.drawBuildings();
+        p.autoPlayFreeBuildings();
     }
 
     /**
@@ -126,6 +129,11 @@ public class TurnManager {
                     ai.setLandHandSize(ai.getLandHandSize() + 1);
                     ai.incrementExpansionCost();
                     logger.log(ai.getDisplayName() + ": рука земель расширена до " + ai.getLandHandSize());
+                } else if ("Buildings".equalsIgnoreCase(ai.getHandPriority())) {
+                    ai.getPool().add(ResourceType.CONTROL, -cost);
+                    ai.setBuildingHandSize(ai.getBuildingHandSize() + 1);
+                    ai.incrementExpansionCost();
+                    logger.log(ai.getDisplayName() + ": рука построек расширена до " + ai.getBuildingHandSize());
                 } else {
                     ai.getPool().add(ResourceType.CONTROL, -cost);
                     ai.setHandSize(ai.getHandSize() + 1);

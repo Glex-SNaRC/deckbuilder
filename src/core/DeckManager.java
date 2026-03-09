@@ -32,6 +32,7 @@ public class DeckManager {
     private final GameLogger       logger       = new GameLogger();
     private final TurnManager      turnManager;
     private final Shop             shop         = new Shop();
+    private final Shop             buildingShop = new Shop();
     private       util.WordPredictor namePredictor;
     private       List<CardTemplate>              landTemplates = new ArrayList<>();
     private final Map<String, PseudoPlayerTemplate> playerTemplates;
@@ -83,6 +84,11 @@ public class DeckManager {
     public void refillTradingRow() { shop.refillTradingRow(); }
 
     public void setNamePredictor(util.WordPredictor predictor) { this.namePredictor = predictor; }
+
+    /** Register available building cards and set up the building trading row. */
+    public void setupBuildings(List<Card> shopCards) {
+        buildingShop.setupShop(shopCards);
+    }
 
     /** Register available land card templates (loaded from lands.json). */
     public void setupLands(List<CardTemplate> templates) {
@@ -347,15 +353,94 @@ public class DeckManager {
         logger.log(human.getDisplayName() + ": рука земель расширена до " + human.getLandHandSize());
     }
 
+    /** Increase the human player's building hand size by 1, spending CONTROL equal to expansion cost. */
+    public void expandBuildingHandSize() {
+        PseudoPlayer human = getHumanPlayer();
+        human.getPool().add(ResourceType.CONTROL, -human.getExpansionCost());
+        human.setBuildingHandSize(human.getBuildingHandSize() + 1);
+        human.incrementExpansionCost();
+        logger.log(human.getDisplayName() + ": рука построек расширена до " + human.getBuildingHandSize());
+    }
+
+    /**
+     * Attempt to buy a building from the building trading row.
+     * Checks resource cost AND land hand requirements; matching lands are discarded on success.
+     */
+    public boolean buyBuilding(Card card) {
+        PseudoPlayer human = getHumanPlayer();
+        if (!buildingShop.hasCard(card)) return false;
+        if (!human.getPool().canAfford(card.getBuyCost())) return false;
+        // Check land requirements
+        Map<String, Integer> landReq = card.getLandBuyCost();
+        if (landReq != null && !landReq.isEmpty()) {
+            for (Map.Entry<String, Integer> req : landReq.entrySet()) {
+                long have = countLandsOfType(human.getLandHand(), req.getKey());
+                if (have < req.getValue()) return false;
+            }
+        }
+        // Consume required lands
+        if (landReq != null && !landReq.isEmpty()) {
+            for (Map.Entry<String, Integer> req : landReq.entrySet()) {
+                int needed = req.getValue();
+                List<Card> available = landsOfType(human.getLandHand(), req.getKey());
+                for (int i = 0; i < needed && i < available.size(); i++) {
+                    human.getLandHand().remove(available.get(i));
+                    human.getLandDiscardPile().discard(available.get(i));
+                }
+            }
+        }
+        human.getPool().deduct(card.getBuyCost());
+        buildingShop.removeCard(card);
+        human.getBuildingDiscardPile().discard(card);
+        buildingShop.refillTradingRow();
+        logger.log(human.getDisplayName() + ": куплено строение \"" + card.getName() + "\"");
+        return true;
+    }
+
+    /** Activate a building card from the human player's building hand. */
+    public boolean playBuilding(Card card) {
+        Map<ResourceType, Integer> before = GameLogger.snapshotPool(getHumanPlayer().getPool());
+        boolean played = getHumanPlayer().playBuilding(card);
+        if (played) {
+            String delta = GameLogger.poolDelta(before, getHumanPlayer().getPool());
+            String msg = getHumanPlayer().getDisplayName() + ": активировано строение \"" + card.getName() + "\"";
+            if (!delta.isEmpty()) msg += ", " + delta;
+            logger.log(msg);
+        }
+        return played;
+    }
+
+    private long countLandsOfType(zones.Zone landHand, String landType) {
+        return landsOfType(landHand, landType).size();
+    }
+
+    private List<Card> landsOfType(zones.Zone landHand, String landType) {
+        List<Card> result = new ArrayList<>();
+        for (Card c : landHand.getCards()) {
+            if (matchesLandType(c, landType)) result.add(c);
+        }
+        return result;
+    }
+
+    private static boolean matchesLandType(Card c, String landType) {
+        if ("any".equalsIgnoreCase(landType)) return true;
+        String id = c.getId();
+        int u = id.lastIndexOf('_');
+        String base = (u >= 0) ? id.substring(0, u) : id;
+        return base.equalsIgnoreCase(landType);
+    }
+
     // ── Accessors ─────────────────────────────────────────────────────────────
 
-    public DrawPile     getDrawPile()    { return current().getDrawPile(); }
-    public Hand         getHand()        { return current().getHand(); }
-    public DiscardPile  getDiscardPile() { return current().getDiscardPile(); }
-    public ExilePile    getExilePile()   { return current().getExilePile(); }
-    public ResourcePool getPool()        { return getHumanPlayer().getPool(); }
-    public DrawPile     getShopDeck()    { return shop.getShopDeck(); }
-    public TradingRow   getTradingRow()  { return shop.getTradingRow(); }
+    public DrawPile     getDrawPile()            { return current().getDrawPile(); }
+    public Hand         getHand()                { return current().getHand(); }
+    public DiscardPile  getDiscardPile()         { return current().getDiscardPile(); }
+    public ExilePile    getExilePile()           { return current().getExilePile(); }
+    public ResourcePool getPool()                { return getHumanPlayer().getPool(); }
+    public DrawPile     getShopDeck()            { return shop.getShopDeck(); }
+    public TradingRow   getTradingRow()          { return shop.getTradingRow(); }
+    public TradingRow   getBuildingTradingRow()  { return buildingShop.getTradingRow(); }
+    public DrawPile     getBuildingShopDeck()    { return buildingShop.getShopDeck(); }
 
     public PseudoPlayer getPlayer()      { return current(); }
     public PseudoPlayer getHumanPlayer() { return turnManager.getPlayers().get(0); }
