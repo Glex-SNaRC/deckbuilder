@@ -1,6 +1,7 @@
 package ui;
 
 import core.DeckManager;
+import core.GameLogger;
 import core.PseudoPlayer;
 import javafx.collections.ListChangeListener;
 import javafx.collections.MapChangeListener;
@@ -17,6 +18,7 @@ import model.WinScenario;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Root view of the application.
@@ -41,6 +43,7 @@ public class BoardView extends BorderPane {
 
     private Stage    ownerStage;
     private Runnable winConditionRefresher = () -> {};
+    private HBox     resourcePanel;
 
     public BoardView(DeckManager manager) {
         setStyle("-fx-background-color: #1a1a2e;");
@@ -292,7 +295,8 @@ public class BoardView extends BorderPane {
 
     private VBox buildPlayArea(DeckManager manager) {
         // ── Buttons ───────────────────────────────────────────────────────────
-        Button endTurnBtn = btn("Конец хода", "#1a5c4a", e -> manager.endTurn());
+        // Action set after HandView is created so it can call animateDiscardAll
+        Button endTurnBtn = btn("Конец хода", "#1a5c4a", e -> {});
         endTurnBtn.setPrefWidth(160);
 
         Button landBtn = buildLandButton(manager);
@@ -304,7 +308,9 @@ public class BoardView extends BorderPane {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        HBox buttons = new HBox(12, buildResourcePanel(manager.getPool(), manager.getHumanPlayer()),
+        resourcePanel = buildResourcePanel(manager.getPool(), manager.getHumanPlayer());
+
+        HBox buttons = new HBox(12, resourcePanel,
                 buildVulnerabilityPanel(manager.getHumanPlayer()), spacer, landBtn, expandBtn, endTurnBtn);
         buttons.setAlignment(Pos.CENTER_LEFT);
         buttons.setPadding(new Insets(8, 20, 6, 20));
@@ -314,6 +320,27 @@ public class BoardView extends BorderPane {
         LandHandView     lhv = new LandHandView(manager.getHumanPlayer());
         BuildingHandView bhv = new BuildingHandView(manager);
         HandView         hv  = new HandView(manager.getHand(), manager);
+
+        // Register AI callback for floating text on cross-player resource changes
+        manager.getTurnManager().setHumanResourceCallback((aiPlayer, delta) ->
+            javafx.application.Platform.runLater(() ->
+                ResourceFloater.floatAbovePanel(resourcePanel, aiPlayer.getDisplayName(), delta)
+            )
+        );
+
+        // End-turn: animate hand to discard, then run the actual turn logic
+        endTurnBtn.setOnAction(e -> {
+            endTurnBtn.setDisable(true);
+            hv.animateDiscardAll(() -> {
+                Map<ResourceType, Integer> before = GameLogger.snapshotPool(manager.getPool());
+                manager.endTurn();
+                Map<ResourceType, Integer> delta = ResourceFloater.computeDelta(before, manager.getPool());
+                if (!delta.isEmpty()) {
+                    ResourceFloater.floatAbovePanel(resourcePanel, null, delta);
+                }
+                endTurnBtn.setDisable(false);
+            });
+        });
 
         HBox.setHgrow(lhv, Priority.ALWAYS);
         HBox.setHgrow(bhv, Priority.ALWAYS);
@@ -327,6 +354,15 @@ public class BoardView extends BorderPane {
 
         // ── Discard pile – bottom-right corner ────────────────────────────────
         DiscardPileView discardView = new DiscardPileView(manager.getDiscardPile());
+
+        // Register animation targets + shuffle callback once scene is available
+        discardView.sceneProperty().addListener((obs, oldScene, newScene) -> {
+            if (newScene != null) {
+                CardAnimator.registerDiscardTargets(discardView, bhv.getBuildingDiscardView());
+                CardAnimator.registerDrawPile(drawView);
+                manager.getHumanPlayer().setOnReshuffle(CardAnimator::animateShuffle);
+            }
+        });
 
         // ── AnchorPane: hands fill the field, piles anchored to corners ───────
         AnchorPane playField = new AnchorPane(handsBox, drawView, discardView);

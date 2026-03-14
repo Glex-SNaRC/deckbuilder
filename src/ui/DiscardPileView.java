@@ -1,10 +1,13 @@
 package ui;
 
 import javafx.geometry.Pos;
+import javafx.scene.Cursor;
 import javafx.scene.control.Label;
 import javafx.scene.layout.*;
 import model.Card;
 import zones.DiscardPile;
+
+import java.util.ArrayList;
 
 /**
  * Displays the discard pile: shows the top card face-up, or an empty slot.
@@ -46,6 +49,10 @@ public class DiscardPileView extends ZoneView {
         setAlignment(Pos.CENTER);
         getChildren().addAll(title, slot);
         setStyle("-fx-padding: 8;");
+
+        slot.setCursor(Cursor.HAND);
+        slot.setOnMouseClicked(e -> CardTooltip.showPileBrowser(
+            new ArrayList<>(zone.getCards()), zone.getName()));
 
         refresh();
     }

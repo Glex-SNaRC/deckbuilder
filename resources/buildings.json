@@ -2,7 +2,7 @@
   {
     "id": "Patrimony",
     "name": "Вотчина",
-    "type": "Постройка",
+    "type": "Building",
     "description": "+1 Еда, +1 Золото, +1 Контроль",
     "color": "#3A2A5A",
     "buyCost": {},
@@ -16,7 +16,7 @@
   {
     "id": "Farm",
     "name": "Ферма",
-    "type": "Постройка",
+    "type": "Building",
     "description": "+2 Еды (покупка: 1 Равнина из руки)",
     "color": "#3A2A5A",
     "buyCost": {"LABOR": 3},
@@ -29,7 +29,7 @@
   {
     "id": "Field",
     "name": "Поле",
-    "type": "Постройка",
+    "type": "Building",
     "description": "+1 Еда за каждую Равнину в руке, расходует все Равнины (покупка: 2 Равнины из руки)",
     "color": "#3A2A5A",
     "buyCost": {"LABOR": 3},
@@ -42,7 +42,7 @@
   {
     "id": "LumberCamp",
     "name": "Лесопилка",
-    "type": "Постройка",
+    "type": "Building",
     "description": "+1 Труд за каждый Лес в руке, расходует все Леса (покупка: 1 Лес из руки)",
     "color": "#3A2A5A",
     "buyCost": {"LABOR": 3},
@@ -55,7 +55,7 @@
   {
     "id": "HunterCamp",
     "name": "Лагерь охотников",
-    "type": "Постройка",
+    "type": "Building",
     "description": "+1 Еда если есть Лес в руке, расходует 1 Лес (покупка: 1 Лес из руки)",
     "color": "#3A2A5A",
     "buyCost": {"LABOR": 3},
@@ -68,7 +68,7 @@
   {
     "id": "Mine",
     "name": "Шахта",
-    "type": "Постройка",
+    "type": "Building",
     "description": "+2 Золота если есть Гора в руке, расходует 1 Гору (покупка: 1 Гора из руки)",
     "color": "#3A2A5A",
     "buyCost": {"LABOR": 3},
@@ -81,7 +81,7 @@
   {
     "id": "Wall",
     "name": "Стена",
-    "type": "Постройка",
+    "type": "Building",
     "description": "+1 Защита (покупка: любые 3 земли из руки)",
     "color": "#3A2A5A",
     "buyCost": {},

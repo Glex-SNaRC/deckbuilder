@@ -3,8 +3,8 @@
     "id": "Plain",
     "name": "Равнина",
     "playCost": {},
-    "type": "Земля",
-    "description": "1+: +1 Еда; 2+: ещё +1 Еда; 3+: ещё +2 Еды",
+    "type": "Land",
+    "description": "",
     "color": "#753b14",
     "effects": [
       {"type": "THRESHOLD", "threshold": 1, "resource": "FOOD", "amount": 1},
@@ -16,8 +16,8 @@
     "id": "Forest",
     "name": "Лес",
     "playCost": {},
-    "type": "Земля",
-    "description": "2+: +1 Еда +1 Труд; 3+: ещё +1 Еда +1 Труд; 4+: ещё +1 Еда +1 Труд",
+    "type": "Land",
+    "description": "",
     "color": "#753b14",
     "effects": [
       {"type": "THRESHOLD", "threshold": 2, "resource": "FOOD",  "amount": 1},
@@ -32,8 +32,8 @@
     "id": "Mountain",
     "name": "Гора",
     "playCost": {},
-    "type": "Земля",
-    "description": "2+: +1 Золото; 3+: ещё +1 Золото +1 Труд; 4+: ещё +1 Золото +1 Труд",
+    "type": "Land",
+    "description": "",
     "color": "#753b14",
     "effects": [
       {"type": "THRESHOLD", "threshold": 2, "resource": "GOLD",  "amount": 1},
@@ -47,8 +47,8 @@
     "id": "Wasteland",
     "name": "Пустошь",
     "playCost": {},
-    "type": "Земля",
-    "description": "3+: +1 Контроль; 4+: ещё +1 Золото; 5+: ещё +1 Золото",
+    "type": "Land",
+    "description": "",
     "color": "#753b14",
     "effects": [
       {"type": "THRESHOLD", "threshold": 3, "resource": "CONTROL", "amount": 1},

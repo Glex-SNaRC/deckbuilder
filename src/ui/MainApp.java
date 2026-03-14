@@ -2,6 +2,7 @@ package ui;
 
 import core.CardLoader;
 import core.DeckManager;
+import core.PseudoPlayer;
 import javafx.application.Application;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
@@ -89,9 +90,15 @@ public class MainApp extends Application {
         manager.addPlayerById("Gang");
         manager.addPlayerById("SmallTribe");
 
-        // Build scene
+        // Build scene — glass pane sits on top of the board for card animations
         BoardView board = new BoardView(manager);
-        Scene scene = new Scene(board, 1120, 760);
+        javafx.scene.layout.Pane glassPane = new javafx.scene.layout.Pane();
+        glassPane.setMouseTransparent(true);
+        javafx.scene.layout.StackPane root = new javafx.scene.layout.StackPane(board, glassPane);
+        CardAnimator.setGlassPane(glassPane);
+        CardTooltip.init(glassPane, manager.getHumanPlayer());
+        ResourceFloater.init(glassPane);
+        Scene scene = new Scene(root, 1120, 760);
 
         stage.setTitle("Deckbuilder Engine");
         stage.setScene(scene);
@@ -101,9 +108,14 @@ public class MainApp extends Application {
         stage.show();
         board.setOwnerStage(stage);
 
-        // Draw opening hand according to player's hand size
-        manager.drawCards(manager.getHumanPlayer().getHandSize());
-        manager.getHumanPlayer().drawBuildings();
+        // First turn: draw opening hand + activate lands & free buildings
+        // for every player (human + AI) so AI's first turn isn't wasted
+        for (PseudoPlayer p : manager.getTurnManager().getPlayers()) {
+            p.drawCards(p.getHandSize());
+            p.autoPlayLands();
+            p.drawBuildings();
+            p.autoPlayFreeBuildings();
+        }
     }
 
     public static void main(String[] args) {

@@ -1,9 +1,12 @@
 package ui;
 
 import javafx.geometry.Pos;
+import javafx.scene.Cursor;
 import javafx.scene.control.Label;
 import javafx.scene.layout.*;
 import zones.DrawPile;
+
+import java.util.ArrayList;
 
 /**
  * Displays the draw pile as a face-down stack with a card count.
@@ -48,6 +51,10 @@ public class DrawPileView extends ZoneView {
         setAlignment(Pos.CENTER);
         getChildren().addAll(title, stack);
         setStyle("-fx-padding: 8;");
+
+        stack.setCursor(Cursor.HAND);
+        stack.setOnMouseClicked(e -> CardTooltip.showPileBrowser(
+            new ArrayList<>(zone.getCards()), zone.getName()));
 
         refresh();
     }

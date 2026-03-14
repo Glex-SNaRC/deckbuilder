@@ -7,6 +7,8 @@ import model.ResourceType;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.function.BiConsumer;
 
 /**
  * Manages turn order for a list of {@link PseudoPlayer} participants.
@@ -19,8 +21,15 @@ public class TurnManager {
     private final List<PseudoPlayer> players = new ArrayList<>();
     private final GameLogger         logger;
     private       Shop               shop;
+    private       Shop               buildingShop;
     private       List<CardTemplate> landTemplates = new ArrayList<>();
     private int currentIndex = 0;
+
+    /**
+     * Optional UI callback fired when an AI action changes the human player's resources.
+     * Parameters: (source AI player, resource deltas on human pool).
+     */
+    private BiConsumer<PseudoPlayer, Map<ResourceType, Integer>> humanResourceCallback;
 
     public TurnManager(PseudoPlayer firstPlayer, GameLogger logger) {
         this.logger = logger;
@@ -31,7 +40,12 @@ public class TurnManager {
         players.add(player);
     }
 
-    public void setShop(Shop shop) { this.shop = shop; }
+    public void setHumanResourceCallback(BiConsumer<PseudoPlayer, Map<ResourceType, Integer>> cb) {
+        this.humanResourceCallback = cb;
+    }
+
+    public void setShop(Shop shop)         { this.shop = shop; }
+    public void setBuildingShop(Shop shop) { this.buildingShop = shop; }
     public void setLandTemplates(List<CardTemplate> templates) { this.landTemplates = templates; }
 
     public PseudoPlayer getCurrentPlayer() {
@@ -105,7 +119,7 @@ public class TurnManager {
         }
 
         // Phase 1.5: buy one card according to buyPriority
-        if (ai.isCanBuy() && shop != null) {
+        if (ai.canBuy("Unit") && shop != null) {
             List<Card> row = new ArrayList<>(shop.getTradingRow().getCards());
             Card toBuy = ai.selectCardToBuy(row);
             if (toBuy != null && shop.hasCard(toBuy)) {
@@ -146,7 +160,7 @@ public class TurnManager {
         // Phase 1.7: buy a random land if able (only for players not using BuyLands in attackPriority)
         boolean hasBuyLands = ai.getAttackPriority().stream()
             .anyMatch(r -> r.equalsIgnoreCase("BuyLands"));
-        if (!hasBuyLands && ai.isCanExpandLands() && !landTemplates.isEmpty()) {
+        if (!hasBuyLands && ai.canBuy("Land") && !landTemplates.isEmpty()) {
             int cost = ai.getLandPurchaseCost();
             if (ai.getPool().get(ResourceType.ATTACK) >= cost) {
                 List<CardTemplate> shuffled = new ArrayList<>(landTemplates);
@@ -160,10 +174,39 @@ public class TurnManager {
             }
         }
 
+        // Phase 1.8: buy a random affordable building if able
+        if (ai.canBuy("Building") && buildingShop != null) {
+            List<Card> bRow = new ArrayList<>(buildingShop.getTradingRow().getCards());
+            Collections.shuffle(bRow);
+            for (Card b : bRow) {
+                if (!ai.getPool().canAfford(b.getBuyCost())) continue;
+                // Check land requirements
+                Map<String, Integer> landReq = b.getLandBuyCost();
+                if (landReq != null && !landReq.isEmpty()) {
+                    boolean hasLands = true;
+                    for (Map.Entry<String, Integer> req : landReq.entrySet()) {
+                        long have = countLandsOfType(ai, req.getKey());
+                        if (have < req.getValue()) { hasLands = false; break; }
+                    }
+                    if (!hasLands) continue;
+                    // Consume required lands
+                    for (Map.Entry<String, Integer> req : landReq.entrySet()) {
+                        consumeLands(ai, req.getKey(), req.getValue());
+                    }
+                }
+                ai.getPool().deduct(b.getBuyCost());
+                buildingShop.removeCard(b);
+                ai.getBuildingDiscardPile().discard(b);
+                buildingShop.refillTradingRow();
+                logger.log(ai.getDisplayName() + ": куплено строение \"" + b.getName() + "\"");
+                break; // one building per turn
+            }
+        }
+
         // Phase 2: attack a target according to attackPriority
         if (ai.isCanAttack()) {
             // BuyLands: spend ATTACK on a land purchase before attacking
-            if (hasBuyLands && ai.isCanExpandLands() && !landTemplates.isEmpty()) {
+            if (hasBuyLands && ai.canBuy("Land") && !landTemplates.isEmpty()) {
                 int landCost = ai.getLandPurchaseCost();
                 if (ai.getPool().get(ResourceType.ATTACK) >= landCost) {
                     List<CardTemplate> shuffled = new ArrayList<>(landTemplates);
@@ -206,6 +249,7 @@ public class TurnManager {
                 if (p.isHuman()) { target = p; break; }
             }
             if (target != null) {
+                Map<ResourceType, Integer> beforeHuman = GameLogger.snapshotPool(target.getPool());
                 ai.getPool().add(ResourceType.THEFT, -theft);
                 int defense  = target.getPool().get(ResourceType.DEFENSE);
                 int absorbed = Math.min(theft, defense);
@@ -219,6 +263,9 @@ public class TurnManager {
                 logger.log(ai.getDisplayName() + ": кража у " + target.getDisplayName()
                     + " — " + theft + " Кражи"
                     + (stolen > 0 ? ", украдено: " + stolen + " Золото" : ""));
+                if (humanResourceCallback != null) {
+                    fireHumanCallback(ai, beforeHuman, target.getPool());
+                }
             }
         }
     }
@@ -241,6 +288,8 @@ public class TurnManager {
      * Returns actual damage dealt.
      */
     int resolveAttack(PseudoPlayer attacker, PseudoPlayer target, int attack) {
+        Map<ResourceType, Integer> beforeTarget = target.isHuman()
+                ? GameLogger.snapshotPool(target.getPool()) : null;
         attacker.getPool().add(ResourceType.ATTACK, -attack);
         int defense  = target.getPool().get(ResourceType.DEFENSE);
         int absorbed = Math.min(attack, defense);
@@ -250,6 +299,9 @@ public class TurnManager {
         logger.log(attacker.getDisplayName() + ": атака на " + target.getDisplayName()
             + " — " + attack + " Атаки"
             + (damage > 0 ? ", урон: " + damage : ""));
+        if (beforeTarget != null && humanResourceCallback != null) {
+            fireHumanCallback(attacker, beforeTarget, target.getPool());
+        }
         return damage;
     }
 
@@ -280,6 +332,51 @@ public class TurnManager {
 
     private boolean allEliminated() {
         return players.stream().allMatch(PseudoPlayer::isEliminated);
+    }
+
+    // ── Callback helper ──────────────────────────────────────────────────────
+
+    private void fireHumanCallback(PseudoPlayer source,
+                                   Map<ResourceType, Integer> before,
+                                   model.ResourcePool afterPool) {
+        java.util.EnumMap<ResourceType, Integer> delta = new java.util.EnumMap<>(ResourceType.class);
+        for (ResourceType rt : ResourceType.values()) {
+            int diff = afterPool.get(rt) - before.getOrDefault(rt, 0);
+            if (diff != 0) delta.put(rt, diff);
+        }
+        if (!delta.isEmpty()) {
+            humanResourceCallback.accept(source, delta);
+        }
+    }
+
+    // ── Land helpers for AI building purchase ─────────────────────────────────
+
+    private long countLandsOfType(PseudoPlayer p, String landType) {
+        long count = 0;
+        for (Card c : p.getLandHand().getCards()) {
+            if (matchesLandType(c, landType)) count++;
+        }
+        return count;
+    }
+
+    private void consumeLands(PseudoPlayer p, String landType, int needed) {
+        List<Card> toRemove = new ArrayList<>();
+        for (Card c : p.getLandHand().getCards()) {
+            if (toRemove.size() >= needed) break;
+            if (matchesLandType(c, landType)) toRemove.add(c);
+        }
+        for (Card c : toRemove) {
+            p.getLandHand().remove(c);
+            p.getLandDiscardPile().discard(c);
+        }
+    }
+
+    private static boolean matchesLandType(Card c, String landType) {
+        if ("any".equalsIgnoreCase(landType)) return true;
+        String id = c.getId();
+        int u = id.lastIndexOf('_');
+        String base = (u >= 0) ? id.substring(0, u) : id;
+        return base.equalsIgnoreCase(landType);
     }
 
     // ── Accessors ─────────────────────────────────────────────────────────────

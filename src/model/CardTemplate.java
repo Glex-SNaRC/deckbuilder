@@ -24,7 +24,7 @@ import java.util.*;
  *   "name": "Холоп",
  *   "buyCost":  {"FOOD": 1},
  *   "playCost": {},
- *   "type": "Персонаж",
+ *   "type": "Unit",
  *   "description": "+1 Еда",
  *   "color": "#2d1800",
  *   "count": 3,

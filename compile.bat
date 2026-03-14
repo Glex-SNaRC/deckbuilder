@@ -45,6 +45,10 @@ javac ^
   src\core\DeckManager.java ^
   src\ui\CardView.java ^
   src\ui\ZoneView.java ^
+  src\ui\CompactPileView.java ^
+  src\ui\CardAnimator.java ^
+  src\ui\CardTooltip.java ^
+  src\ui\ResourceFloater.java ^
   src\ui\DrawPileView.java ^
   src\ui\DiscardPileView.java ^
   src\ui\ExilePileView.java ^

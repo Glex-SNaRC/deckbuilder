@@ -5,8 +5,10 @@ import javafx.geometry.Pos;
 import javafx.scene.control.Label;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.*;
 import javafx.scene.shape.Rectangle;
+import javafx.scene.text.TextFlow;
 import model.Card;
 import model.Cost;
 import model.ResourceType;
@@ -50,6 +52,15 @@ public class CardView extends StackPane {
         backPane  = buildBack();
 
         getChildren().addAll(backPane, frontPane);
+
+        // Tooltip event filters (fire before setOnMouse* in parent views)
+        addEventFilter(MouseEvent.MOUSE_ENTERED, e ->
+            CardTooltip.showTooltip(card, e.getSceneX(), e.getSceneY()));
+        addEventFilter(MouseEvent.MOUSE_MOVED, e ->
+            CardTooltip.moveTooltip(e.getSceneX(), e.getSceneY()));
+        addEventFilter(MouseEvent.MOUSE_EXITED, e ->
+            CardTooltip.hideTooltip());
+
         update();
     }
 
@@ -120,22 +131,20 @@ public class CardView extends StackPane {
         StackPane.setMargin(playCostBadge, new Insets(0, 3, 3, 0));
         imageArea.getChildren().add(playCostBadge);
 
-        // ── Description box ───────────────────────────────────────────────
-        Label descLabel = new Label(card.getDescription());
-        descLabel.setStyle(
-            "-fx-text-fill: rgba(255,255,255,0.9);"
-          + "-fx-font-size: 9;"
-          + "-fx-background-color: rgba(0,0,0,0.35);"
+        // ── Description box (resource names colored) ────────────────────
+        TextFlow descFlow = CardTooltip.buildColoredDescription(
+            card.getDescription(), CARD_W - 16, 9);
+        descFlow.setStyle(
+            "-fx-background-color: rgba(0,0,0,0.35);"
           + "-fx-background-radius: 5;"
           + "-fx-padding: 4;"
         );
-        descLabel.setWrapText(true);
-        descLabel.setMaxWidth(CARD_W - 12);
-        descLabel.setPrefHeight(38);
-        descLabel.setMinHeight(38);
-        descLabel.setMaxHeight(38);
+        descFlow.setMaxWidth(CARD_W - 12);
+        descFlow.setPrefHeight(38);
+        descFlow.setMinHeight(38);
+        descFlow.setMaxHeight(38);
 
-        box.getChildren().addAll(topRow, imageArea, descLabel);
+        box.getChildren().addAll(topRow, imageArea, descFlow);
 
         String bg = (card.getColor() != null && !card.getColor().isEmpty())
                 ? card.getColor() : "#16213e";
@@ -248,6 +257,12 @@ public class CardView extends StackPane {
             setStyle("");
             setTranslateY(0);
         }
+    }
+
+    /** Force front face visible regardless of model faceUp/blocked state. */
+    public void showFront() {
+        frontPane.setVisible(true);
+        backPane.setVisible(false);
     }
 
     public boolean isSelected() { return selected; }

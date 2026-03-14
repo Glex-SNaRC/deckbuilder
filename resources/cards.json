@@ -7,7 +7,7 @@
     "subclass": "-",
     "buyCost": {"FOOD": 1},
     "playCost": {},
-    "type": "Персонаж",
+    "type": "Unit",
     "description": "+1 Еда",
     "color": "#2d1800",
     "effects": [
@@ -22,7 +22,7 @@
     "subclass": "-",
     "buyCost": {"FOOD": 2},
     "playCost": {},
-    "type": "Персонаж",
+    "type": "Unit",
     "description": "Каждые 2 Еды → 1 Золото",
     "color": "#1e1500",
     "effects": [
@@ -37,7 +37,7 @@
     "subclass": "-",
     "buyCost": {"FOOD": 2},
     "playCost": {"FOOD": 1},
-    "type": "Персонаж",
+    "type": "Unit",
     "description": "+1 Труд",
     "color": "#0d1a2a",
     "effects": [
@@ -52,7 +52,7 @@
     "subclass": "-",
     "buyCost": {"GOLD": 1},
     "playCost": {},
-    "type": "Персонаж",
+    "type": "Unit",
     "description": "+2 Еды",
     "color": "#1a1200",
     "effects": [
@@ -67,7 +67,7 @@
     "subclass": "-",
     "buyCost": {"GOLD": 1},
     "playCost": {"FOOD": 1},
-    "type": "Персонаж",
+    "type": "Unit",
     "description": "+1 Золото",
     "color": "#1a1a00",
     "effects": [
@@ -82,7 +82,7 @@
     "subclass": "Light",
     "buyCost": {"FOOD": 1},
     "playCost": {},
-    "type": "Персонаж",
+    "type": "Unit",
     "description": "+1 Атака",
     "color": "#1a0d00",
     "effects": [
@@ -97,7 +97,7 @@
     "subclass": "Light",
     "buyCost": {"GOLD": 1},
     "playCost": {"FOOD": 1},
-    "type": "Персонаж",
+    "type": "Unit",
     "description": "+1 Атака; Конница: +2 Атаки",
     "color": "#1a0000",
     "effects": [
@@ -113,7 +113,7 @@
     "subclass": "Light",
     "buyCost": {"GOLD": 1},
     "playCost": {"FOOD": 1},
-    "type": "Персонаж",
+    "type": "Unit",
     "description": "+1 Атака; Пехота: +1 Атака",
     "color": "#200000",
     "effects": [
@@ -129,7 +129,7 @@
     "subclass": "Criminal",
     "buyCost": {"GOLD": 1},
     "playCost": {"FOOD": 1},
-    "type": "Персонаж",
+    "type": "Unit",
     "description": "+1 Кража, Ненадежный",
     "color": "#1a0d1a",
     "effects": [
@@ -148,7 +148,7 @@
     "subclass": "Criminal",
     "buyCost": {"GOLD": 1},
     "playCost": {"FOOD": 1},
-    "type": "Персонаж",
+    "type": "Unit",
     "description": "+2 Атаки, Ненадежный",
     "color": "#1a0000",
     "effects": [
@@ -167,7 +167,7 @@
     "subclass": "Light",
     "buyCost": {"GOLD": 3},
     "playCost": {"FOOD": 2},
-    "type": "Персонаж",
+    "type": "Unit",
     "description": "+2 Атаки; Стрелки: +2 Атаки",
     "color": "#0d0d1a",
     "effects": [
@@ -183,7 +183,7 @@
     "subclass": "Heavy",
     "buyCost": {"GOLD": 3},
     "playCost": {"FOOD": 1},
-    "type": "Персонаж",
+    "type": "Unit",
     "description": "+2 Атаки",
     "color": "#1a0000",
     "effects": [
@@ -198,7 +198,7 @@
     "subclass": "-",
     "buyCost": {"GOLD": 3},
     "playCost": {"FOOD": 1},
-    "type": "Персонаж",
+    "type": "Unit",
     "description": "+1 Атака; Пехота: +2 Атаки",
     "color": "#200000",
     "effects": [
@@ -215,7 +215,7 @@
     "clan": "clan",
     "buyCost": {"FOOD": 3},
     "playCost": {},
-    "type": "Персонаж",
+    "type": "Unit",
     "description": "+1 Контроль; Клан: +1 Атака",
     "color": "#1a1a00",
     "effects": [
@@ -232,7 +232,7 @@
     "clan": "clan",
     "buyCost": {"FOOD": 3},
     "playCost": {"FOOD": 1},
-    "type": "Персонаж",
+    "type": "Unit",
     "description": "+1 Атака; Клан: +1 Атака",
     "color": "#1a0d00",
     "effects": [
@@ -249,7 +249,7 @@
     "clan": "clan",
     "buyCost": {"FOOD": 5},
     "playCost": {"FOOD": 1},
-    "type": "Персонаж",
+    "type": "Unit",
     "description": "+1 Атака; Клан: +1 Атака за каждого",
     "color": "#1a0500",
     "effects": [
@@ -266,7 +266,7 @@
     "clan": "all",
     "buyCost": {"FOOD": 7},
     "playCost": {"FOOD": 2},
-    "type": "Персонаж",
+    "type": "Unit",
     "description": "+2 Атаки",
     "color": "#1a0000",
     "effects": [

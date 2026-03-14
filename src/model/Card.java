@@ -34,7 +34,8 @@ public class Card {
 
     private Zone    zone;
     private boolean faceUp;
-    private boolean blocked = false;
+    private boolean blocked   = false;
+    private boolean activated = false;
 
     public Card(String id, String name, Cost buyCost, Cost playCost,
                 String type, String description, String imagePath, String color,
@@ -90,6 +91,8 @@ public class Card {
     public void    setFaceUp(boolean v)  { this.faceUp = v; }
     public boolean isBlocked()           { return blocked; }
     public void    setBlocked(boolean v) { this.blocked = v; }
+    public boolean isActivated()           { return activated; }
+    public void    setActivated(boolean v) { this.activated = v; }
 
     @Override
     public String toString() {

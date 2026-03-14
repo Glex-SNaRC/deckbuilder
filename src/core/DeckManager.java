@@ -88,6 +88,7 @@ public class DeckManager {
     /** Register available building cards and set up the building trading row. */
     public void setupBuildings(List<Card> shopCards) {
         buildingShop.setupShop(shopCards);
+        turnManager.setBuildingShop(buildingShop);
     }
 
     /** Register available land card templates (loaded from lands.json). */

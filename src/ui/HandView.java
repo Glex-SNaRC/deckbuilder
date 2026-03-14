@@ -1,34 +1,49 @@
 package ui;
 
 import core.DeckManager;
+import core.GameLogger;
+import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Cursor;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.image.ImageView;
+import javafx.scene.image.WritableImage;
 import javafx.scene.layout.*;
 import javafx.stage.Stage;
 import model.Card;
+import model.ResourceType;
 import model.effect.ConvertEffect;
 import zones.Hand;
+
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 
 /**
  * Displays the player's hand as a row of overlapping cards.
  *
  * <ul>
- *   <li>Cards overlap with a negative HBox spacing to simulate a fan.</li>
- *   <li>Clicking a card plays it immediately via {@link DeckManager#playCard(Card)}.</li>
- *   <li>Later cards in the list appear on top (typical right-hand convention).</li>
+ *   <li>Cards overlap with negative HBox spacing to simulate a fan.</li>
+ *   <li>Clicking a card plays it with a fly animation to the discard pile.</li>
+ *   <li>Newly drawn cards animate in from the draw pile position (staggered).</li>
+ *   <li>{@link #animateDiscardAll(Runnable)} plays a batch discard animation
+ *       before the turn actually ends.</li>
  * </ul>
  */
 public class HandView extends ZoneView {
 
-    private static final double OVERLAP = -28;  // negative spacing for fan effect
+    private static final double OVERLAP = -28;
 
     private final Hand        hand;
     private final DeckManager manager;
     private final Label       titleLabel;
     private final HBox        cardsBox;
+
+    /** Prevents refresh() from rebuilding during the discard-all animation. */
+    private boolean    suppressRefresh = false;
+    private Set<String> prevCardIds    = new HashSet<>();
 
     public HandView(Hand hand, DeckManager manager) {
         super(hand);
@@ -60,13 +75,19 @@ public class HandView extends ZoneView {
 
     // ── ZoneView ──────────────────────────────────────────────────────────────
 
-    /** Full rebuild: creates a CardView node for each card in hand. */
     @Override
     protected void refresh() {
+        if (suppressRefresh) return;
+
         titleLabel.setText("Hand (" + hand.size() + " card"
                 + (hand.size() == 1 ? "" : "s") + ")");
+
+        Set<String> currentIds = hand.getCards().stream()
+                .map(Card::getId).collect(Collectors.toSet());
+
         cardsBox.getChildren().clear();
 
+        int delay = 0;
         for (Card card : hand.getCards()) {
             CardView cv = new CardView(card);
             cv.update();
@@ -83,14 +104,88 @@ public class HandView extends ZoneView {
                     int available = manager.getPool().get(ce.getFrom());
                     if (available < ce.getPer()) return;
                     Stage owner = (Stage) cv.getScene().getWindow();
-                    new ConvertDialog(ce, available, owner,
-                        batches -> manager.playCardWithBatches(card, batches)).show();
+                    new ConvertDialog(ce, available, owner, batches -> {
+                        Map<ResourceType, Integer> before = GameLogger.snapshotPool(manager.getPool());
+                        CardAnimator.flyToCharacterDiscard(cv);
+                        suppressRefresh = true;
+                        if (manager.playCardWithBatches(card, batches)) {
+                            Map<ResourceType, Integer> delta = ResourceFloater.computeDelta(before, manager.getPool());
+                            ResourceFloater.floatAbove(cv, delta);
+                        }
+                        suppressRefresh = false;
+                        refresh();
+                    }).show();
                 } else {
-                    manager.playCard(card);
+                    Map<ResourceType, Integer> before = GameLogger.snapshotPool(manager.getPool());
+                    CardAnimator.flyToCharacterDiscard(cv);
+                    suppressRefresh = true;
+                    if (manager.playCard(card)) {
+                        Map<ResourceType, Integer> delta = ResourceFloater.computeDelta(before, manager.getPool());
+                        ResourceFloater.floatAbove(cv, delta);
+                    }
+                    suppressRefresh = false;
+                    refresh();
                 }
             });
 
             cardsBox.getChildren().add(cv);
+
+            if (!prevCardIds.contains(card.getId())) {
+                CardAnimator.animateDrawFromPile(cv, delay);
+                delay += 50;
+            }
+        }
+        prevCardIds = currentIds;
+    }
+
+    // ── Batch discard animation ────────────────────────────────────────────────
+
+    /**
+     * Animate all current hand cards flying to the discard pile, then invoke
+     * {@code onComplete} (which should call {@code manager.endTurn()}).
+     * The actual model is NOT touched here — endTurn() will do that.
+     *
+     * <p>If the glass pane is unavailable or the hand is empty, {@code onComplete}
+     * is called immediately.
+     */
+    public void animateDiscardAll(Runnable onComplete) {
+        List<javafx.scene.Node> nodes = new ArrayList<>(cardsBox.getChildren());
+
+        if (nodes.isEmpty() || CardAnimator.getGlassPane() == null) {
+            onComplete.run();
+            return;
+        }
+
+        // Snapshot each card and place ghosts on the glass pane
+        List<ImageView> ghosts = new ArrayList<>();
+        for (javafx.scene.Node node : nodes) {
+            WritableImage img = node.snapshot(null, null);
+            ImageView ghost = new ImageView(img);
+            Bounds b = node.localToScene(node.getBoundsInLocal());
+            ghost.setLayoutX(b.getMinX());
+            ghost.setLayoutY(b.getMinY());
+            CardAnimator.getGlassPane().getChildren().add(ghost);
+            ghosts.add(ghost);
+        }
+
+        // Suppress model-driven refreshes until the animation callback fires
+        suppressRefresh = true;
+        cardsBox.getChildren().clear();
+        prevCardIds = new HashSet<>();
+
+        AtomicInteger done = new AtomicInteger(0);
+        int total = ghosts.size();
+
+        for (int i = 0; i < ghosts.size(); i++) {
+            ImageView ghost = ghosts.get(i);
+            int idx = i;
+            CardAnimator.flyGhostToCharacterDiscard(ghost, idx * 35, () -> {
+                if (done.incrementAndGet() == total) {
+                    // All ghosts landed — now run the actual game turn
+                    suppressRefresh = false;
+                    onComplete.run();
+                }
+            });
         }
     }
 }

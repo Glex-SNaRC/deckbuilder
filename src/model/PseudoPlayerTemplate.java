@@ -22,9 +22,8 @@ public class PseudoPlayerTemplate {
     public int           hitPoints      = 0;   // 0 = no HP bar
     public boolean       freePlay       = false;
     public boolean       canAttack      = false;
-    public boolean       canExpandLands = false;
     public boolean       canExpandHands = false;
-    public boolean       canBuyCards         = false;
+    public Map<String, Boolean> canBuy;
     public List<String>  buyPriority;
     public List<String>  attackPriority;
     public int           init_expand_cost_land = 1;
@@ -62,7 +61,8 @@ public class PseudoPlayerTemplate {
     public PseudoPlayer toPseudoPlayer(boolean isHuman) {
         PseudoPlayer p = new PseudoPlayer(
             id, name, hand_size,
-            freePlay, canAttack, canExpandLands, canExpandHands, canBuyCards, isHuman);
+            freePlay, canAttack, canExpandHands,
+            canBuy != null ? canBuy : Map.of(), isHuman);
         if (hitPoints > 0) p.initHitPoints(hitPoints);
         if (buyPriority    != null) p.setBuyPriority(buyPriority);
         if (attackPriority != null) p.setAttackPriority(attackPriority);

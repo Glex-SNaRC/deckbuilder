@@ -21,8 +21,8 @@ import javafx.collections.ObservableMap;
  * A deck-owning entity in the game.
  *
  * Holds its own DrawPile, Hand, DiscardPile, ExilePile and ResourcePool.
- * The {@code canBuy} flag controls whether this entity is allowed to
- * purchase cards from the trading row (via {@link Shop}).
+ * The {@code canBuy} map controls which card types (Unit, Land, Building)
+ * this entity is allowed to purchase.
  *
  * The human player is an instance of this class, but NPCs and other
  * non-human entities that own a deck are represented the same way.
@@ -39,7 +39,7 @@ public class PseudoPlayer {
     private final DrawPile    landDrawPile    = new DrawPile();
     private final DiscardPile landDiscardPile = new DiscardPile();
     private final DiscardPile landHand        = new DiscardPile(); // displayed this turn
-    private int landHandSize     = 3;
+    private int landHandSize     = 2;
     private int landPurchaseCost = 1;
     private int expansionCost    = 3;
 
@@ -48,6 +48,7 @@ public class PseudoPlayer {
     private final Hand        buildingHand        = new Hand();
     private final DiscardPile buildingDiscardPile = new DiscardPile();
     private int buildingHandSize = 1;
+    private final Map<String, Map<ResourceType, Integer>> pendingBuildingDeltas = new HashMap<>();
 
     private static int nextId = 1;
 
@@ -56,9 +57,8 @@ public class PseudoPlayer {
     private final String  name;
     private       boolean freePlay;
     private final boolean canAttack;
-    private final boolean canExpandLands;
     private final boolean canExpandHands;
-    private final boolean canBuy;
+    private final Map<String, Boolean> canBuy;
     private final boolean human;
     private int handSize;
 
@@ -101,17 +101,16 @@ public class PseudoPlayer {
 
     public PseudoPlayer(String type, String name, int handSize,
                         boolean freePlay, boolean canAttack,
-                        boolean canExpandLands, boolean canExpandHands,
-                        boolean canBuyCards, boolean human) {
+                        boolean canExpandHands,
+                        Map<String, Boolean> canBuy, boolean human) {
         this.id             = nextId++;
         this.type           = type;
         this.name           = name;
         this.handSize       = handSize;
         this.freePlay       = freePlay;
         this.canAttack      = canAttack;
-        this.canExpandLands = canExpandLands;
         this.canExpandHands = canExpandHands;
-        this.canBuy         = canBuyCards;
+        this.canBuy         = canBuy != null ? canBuy : Map.of();
         this.human          = human;
         giftCosts.put(ResourceType.FOOD,  1);
         giftCosts.put(ResourceType.GOLD,  1);
@@ -250,11 +249,16 @@ public class PseudoPlayer {
 
     // ── Reshuffle ─────────────────────────────────────────────────────────────
 
+    private Runnable onReshuffle;
+
+    public void setOnReshuffle(Runnable r) { onReshuffle = r; }
+
     public void reshuffleDiscard() {
         List<Card> cards = discardPile.takeAll();
         cards.forEach(c -> c.setFaceUp(false));
         cards.forEach(drawPile::add);
         drawPile.shuffle();
+        if (onReshuffle != null) onReshuffle.run();
     }
 
     // ── Land cards ────────────────────────────────────────────────────────────
@@ -343,7 +347,7 @@ public class PseudoPlayer {
 
     /** Draw up to {@code buildingHandSize} building cards for this turn. */
     public void drawBuildings() {
-        for (int i = 0; i < buildingHandSize; i++) {
+        for (int i = buildingHand.size(); i < buildingHandSize; i++) {
             if (buildingDrawPile.isEmpty()) {
                 if (buildingDiscardPile.isEmpty()) break;
                 reshuffleBuildingDiscard();
@@ -356,25 +360,32 @@ public class PseudoPlayer {
         }
     }
 
-    /** Move all building hand cards to the building discard pile (call at end of turn).
-     *  Free-cost buildings are kept in hand permanently — they are skipped here. */
+    /** Move all building hand cards to the building discard pile (call at end of turn). */
     public void discardBuildingHand() {
         new ArrayList<>(buildingHand.getCards()).forEach(c -> {
-            if (c.getPlayCost().isEmpty()) return; // permanent — stays in hand
+            c.setActivated(false);
             buildingHand.remove(c);
             buildingDiscardPile.discard(c);
         });
+        pendingBuildingDeltas.clear();
     }
 
     /**
      * Auto-play every free-cost building currently in the building hand.
-     * Effects fire and lands are consumed normally, but the building itself
-     * stays in the hand (it is not moved to the discard pile).
+     * Effects fire and lands are consumed normally; the building is marked
+     * as activated and remains in hand (inactive) until end of turn.
      * Call after {@link #autoPlayLands()} and {@link #drawBuildings()}.
      */
     public void autoPlayFreeBuildings() {
         for (Card card : new ArrayList<>(buildingHand.getCards())) {
             if (!card.getPlayCost().isEmpty()) continue;
+            if (card.isActivated()) continue;
+
+            card.setActivated(true);
+
+            java.util.EnumMap<ResourceType, Integer> before = new java.util.EnumMap<>(ResourceType.class);
+            for (ResourceType rt : ResourceType.values()) before.put(rt, pool.get(rt));
+
             List<Card> landsBefore = new ArrayList<>(landHand.getCards());
             PlayContext ctx = new PlayContext(pool, card, vulnerabilityTags, lastPlayedCards, tradingRow, landHand);
             for (CardEffect effect : card.getEffects()) {
@@ -385,7 +396,14 @@ public class PseudoPlayer {
                     landDiscardPile.discard(land);
                 }
             }
-            // building stays in hand — not discarded
+
+            // Store resource delta for UI floating text
+            java.util.EnumMap<ResourceType, Integer> delta = new java.util.EnumMap<>(ResourceType.class);
+            for (ResourceType rt : ResourceType.values()) {
+                int diff = pool.get(rt) - before.get(rt);
+                if (diff != 0) delta.put(rt, diff);
+            }
+            if (!delta.isEmpty()) pendingBuildingDeltas.put(card.getId(), delta);
         }
     }
 
@@ -425,6 +443,11 @@ public class PseudoPlayer {
     public DrawPile    getBuildingDrawPile()    { return buildingDrawPile; }
     public Hand        getBuildingHand()        { return buildingHand; }
     public DiscardPile getBuildingDiscardPile() { return buildingDiscardPile; }
+
+    /** Consume the stored resource delta for a free building (used by UI for floating text). */
+    public Map<ResourceType, Integer> consumeBuildingDelta(String cardId) {
+        return pendingBuildingDeltas.remove(cardId);
+    }
 
     /** Total land cards owned across all land zones. */
     public int getLandCount() {
@@ -672,10 +695,10 @@ public class PseudoPlayer {
     /**
      * Pay for a card and receive it into the discard pile.
      * Called by {@link DeckManager} after it has verified the card is in the shop.
-     * Returns false (no side effects) if canBuy is false or the pool cannot afford.
+     * Returns false (no side effects) if canBuy("Unit") is false or the pool cannot afford.
      */
     public boolean buyCard(Card card) {
-        if (!canBuy) return false;
+        if (!canBuy("Unit")) return false;
         if (!pool.canAfford(card.getBuyCost())) return false;
         pool.deduct(card.getBuyCost());
         discardPile.discard(card);
@@ -729,9 +752,8 @@ public class PseudoPlayer {
     public String       getType()           { return type; }
     public boolean      isFreePlay()        { return freePlay; }
     public boolean      isCanAttack()       { return canAttack; }
-    public boolean      isCanExpandLands()  { return canExpandLands; }
     public boolean      isCanExpandHands()  { return canExpandHands; }
-    public boolean      isCanBuy()          { return canBuy; }
+    public boolean      canBuy(String type) { return canBuy.getOrDefault(type, false); }
     public boolean      isHuman()           { return human; }
     public int          getHandSize()       { return handSize; }
     public void         setHandSize(int n)  { this.handSize = n; }

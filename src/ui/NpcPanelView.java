@@ -223,7 +223,7 @@ public class NpcPanelView extends VBox {
 
     private String vassalText(PseudoPlayer npc) {
         if (npc.isEliminated()) return "\u2620 Выбыл";
-        if (npc.isVassal())     return "\u2691 Вассал: " + npc.getSuzerain().getName();
+        if (npc.isVassal())     return "\u2691 Вассал: " + npc.getSuzerain().getDisplayName();
         if (!npc.getVassals().isEmpty()) return "\u2691 Вассалов: " + npc.getVassals().size();
         return "";
     }
