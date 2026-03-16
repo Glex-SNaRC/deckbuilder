@@ -1,7 +1,7 @@
 package model;
 
 import java.util.Collections;
-import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.StringJoiner;
 
@@ -16,7 +16,7 @@ public final class Cost {
     private final Map<ResourceType, Integer> amounts;
 
     public Cost(Map<ResourceType, Integer> amounts) {
-        EnumMap<ResourceType, Integer> copy = new EnumMap<>(ResourceType.class);
+        LinkedHashMap<ResourceType, Integer> copy = new LinkedHashMap<>();
         amounts.forEach((k, v) -> { if (v > 0) copy.put(k, v); });
         this.amounts = Collections.unmodifiableMap(copy);
     }

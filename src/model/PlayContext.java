@@ -29,5 +29,6 @@ public record PlayContext(
     Map<String, Integer>  vulnerabilityTags,
     List<Card>            playedThisTurn,
     TradingRow            tradingRow,
-    Zone                  landHand
+    Zone                  landHand,
+    Object                owner
 ) {}

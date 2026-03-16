@@ -10,12 +10,16 @@ import model.ResourceType;
 public class AddEffect implements CardEffect {
 
     private final ResourceType resource;
-    private final int amount;
+    private int amount;
 
     public AddEffect(ResourceType resource, int amount) {
         this.resource = resource;
         this.amount   = amount;
     }
+
+    public ResourceType getResource() { return resource; }
+    public int          getAmount()   { return amount; }
+    public void         incrementAmount(int delta) { this.amount += delta; }
 
     @Override
     public void apply(ResourcePool pool) {

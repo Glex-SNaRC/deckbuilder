@@ -55,5 +55,31 @@
       {"type": "THRESHOLD", "threshold": 4, "resource": "GOLD",    "amount": 1},
       {"type": "THRESHOLD", "threshold": 5, "resource": "GOLD",    "amount": 1}
     ]
+  },
+  {
+    "id": "Hill",
+    "name": "Холм",
+    "playCost": {},
+    "type": "Land",
+    "description": "",
+    "color": "#753b14",
+    "effects": [
+      {"type": "THRESHOLD", "threshold": 1, "resource": "LABOR", "amount": 1},
+      {"type": "THRESHOLD", "threshold": 2, "resource": "LABOR", "amount": 1},
+      {"type": "THRESHOLD", "threshold": 3, "resource": "LABOR", "amount": 1}
+    ]
+  },
+  {
+    "id": "Sea",
+    "name": "Море",
+    "playCost": {},
+    "type": "Land",
+    "description": "",
+    "color": "#753b14",
+    "effects": [
+      {"type": "THRESHOLD", "threshold": 1, "resource": "FOOD",    "amount": 1},
+      {"type": "THRESHOLD", "threshold": 2, "resource": "GOLD",    "amount": 1},
+      {"type": "THRESHOLD", "threshold": 4, "resource": "CONTROL", "amount": 1}
+    ]
   }
 ]

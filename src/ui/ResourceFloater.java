@@ -9,7 +9,7 @@ import javafx.util.Duration;
 import model.ResourcePool;
 import model.ResourceType;
 
-import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -42,7 +42,7 @@ public class ResourceFloater {
      */
     public static Map<ResourceType, Integer> computeDelta(
             Map<ResourceType, Integer> before, ResourcePool after) {
-        Map<ResourceType, Integer> delta = new EnumMap<>(ResourceType.class);
+        Map<ResourceType, Integer> delta = new LinkedHashMap<>();
         for (ResourceType rt : ResourceType.values()) {
             int diff = after.get(rt) - before.getOrDefault(rt, 0);
             if (diff != 0) delta.put(rt, diff);

@@ -1,0 +1,58 @@
+[
+  {
+    "id": "FOOD",
+    "displayName": "Еда",
+    "color": "#34b63a",
+    "canBeTribute": true,
+    "persists": false,
+    "patterns": ["Еда", "Еды", "Еду", "Едой", "Еде"]
+  },
+  {
+    "id": "GOLD",
+    "displayName": "Золото",
+    "color": "#DAA520",
+    "canBeTribute": true,
+    "persists": true,
+    "patterns": ["Золото", "Золота", "Золоту", "Золотом", "Золоте"]
+  },
+  {
+    "id": "ATTACK",
+    "displayName": "Атака",
+    "color": "#d8314d",
+    "canBeTribute": true,
+    "persists": false,
+    "patterns": ["Атака", "Атаки", "Атаку", "Атакой", "Атаке"]
+  },
+  {
+    "id": "LABOR",
+    "displayName": "Труд",
+    "color": "#88522e",
+    "canBeTribute": true,
+    "persists": true,
+    "patterns": ["Труд", "Труда", "Труду", "Трудом", "Труде"]
+  },
+  {
+    "id": "THEFT",
+    "displayName": "Кража",
+    "color": "#c07c22",
+    "canBeTribute": false,
+    "persists": false,
+    "patterns": ["Кража", "Кражи", "Кражу", "Кражей", "Краже"]
+  },
+  {
+    "id": "CONTROL",
+    "displayName": "Контроль",
+    "color": "#e0dfe2",
+    "canBeTribute": false,
+    "persists": true,
+    "patterns": ["Контроль", "Контроля", "Контролю", "Контролем", "Контроле"]
+  },
+  {
+    "id": "DEFENSE",
+    "displayName": "Защита",
+    "color": "#85878d",
+    "canBeTribute": false,
+    "persists": false,
+    "patterns": ["Защита", "Защиты", "Защиту", "Защитой", "Защите"]
+  }
+]

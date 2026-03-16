@@ -5,7 +5,7 @@
     "rank": 1,
     "cardClass": "Civilian",
     "subclass": "-",
-    "buyCost": {"FOOD": 1},
+    "buyCost": {"FOOD": 2},
     "playCost": {},
     "type": "Unit",
     "description": "+1 Еда",
@@ -78,9 +78,9 @@
     "id": "Militia",
     "name": "Ополченец",
     "rank": 1,
-    "cardClass": "Infantry",
+    "cardClass": "-",
     "subclass": "Light",
-    "buyCost": {"FOOD": 1},
+    "buyCost": {"FOOD": 2},
     "playCost": {},
     "type": "Unit",
     "description": "+1 Атака",
@@ -98,11 +98,11 @@
     "buyCost": {"GOLD": 1},
     "playCost": {"FOOD": 1},
     "type": "Unit",
-    "description": "+1 Атака; Конница: +2 Атаки",
+    "description": "+1 Атака; Конница: +1 Атака",
     "color": "#1a0000",
     "effects": [
       {"type": "ADD", "resource": "ATTACK", "amount": 1},
-      {"type": "CLASS_SYNERGY", "requiresTag": "Cavalry", "resource": "ATTACK", "amount": 2}
+      {"type": "CLASS_SYNERGY", "requiresTag": "Cavalry", "resource": "ATTACK", "amount": 1}
     ]
   },
   {
@@ -130,13 +130,13 @@
     "buyCost": {"GOLD": 1},
     "playCost": {"FOOD": 1},
     "type": "Unit",
-    "description": "+1 Кража, Ненадежный",
+    "description": "+2 Кражи, Ненадежный",
     "color": "#1a0d1a",
     "effects": [
       {
         "type": "UNRELIABLE",
         "chance": 75,
-        "effect": {"type": "ADD", "resource": "THEFT", "amount": 1}
+        "effect": {"type": "ADD", "resource": "THEFT", "amount": 2}
       }
     ]
   },
@@ -149,13 +149,13 @@
     "buyCost": {"GOLD": 1},
     "playCost": {"FOOD": 1},
     "type": "Unit",
-    "description": "+2 Атаки, Ненадежный",
+    "description": "+3 Атаки, Ненадежный",
     "color": "#1a0000",
     "effects": [
       {
         "type": "UNRELIABLE",
         "chance": 50,
-        "effect": {"type": "ADD", "resource": "ATTACK", "amount": 2}
+        "effect": {"type": "ADD", "resource": "ATTACK", "amount": 3}
       }
     ]
   },
@@ -168,11 +168,11 @@
     "buyCost": {"GOLD": 3},
     "playCost": {"FOOD": 2},
     "type": "Unit",
-    "description": "+2 Атаки; Стрелки: +2 Атаки",
+    "description": "+2 Атаки; Стрелки: +1 Атака",
     "color": "#0d0d1a",
     "effects": [
       {"type": "ADD", "resource": "ATTACK", "amount": 2},
-      {"type": "CLASS_SYNERGY", "requiresTag": "Archery", "resource": "ATTACK", "amount": 2}
+      {"type": "CLASS_SYNERGY", "requiresTag": "Archery", "resource": "ATTACK", "amount": 1}
     ]
   },
   {
@@ -227,7 +227,7 @@
     "id": "ClanMinor",
     "name": "Младший воин клана",
     "rank": 2,
-    "cardClass": "Archery",
+    "cardClass": "Infantry",
     "subclass": "Tribal",
     "clan": "clan",
     "buyCost": {"FOOD": 3},
@@ -269,6 +269,144 @@
     "type": "Unit",
     "description": "+2 Атаки",
     "color": "#1a0000",
+    "effects": [
+      {"type": "ADD", "resource": "ATTACK", "amount": 2}
+    ]
+  },
+  {
+    "id": "Fool",
+    "name": "Глупец",
+    "rank": 1,
+    "cardClass": "Civilian",
+    "subclass": "-",
+    "buyCost": {"FOOD": 2},
+    "playCost": {"FOOD": 1},
+    "type": "Unit",
+    "description": "+1 Контроль, Ненадёжный, Путешественник",
+    "color": "#2d2d00",
+    "traveler": true,
+    "supply": 1,
+    "effects": [
+      {
+        "type": "UNRELIABLE",
+        "chance": 75,
+        "effect": {"type": "ADD", "resource": "CONTROL", "amount": 1}
+      }
+    ]
+  },
+  {
+    "id": "Wagabond",
+    "name": "Бродяга",
+    "rank": 1,
+    "cardClass": "Civilian",
+    "subclass": "Criminal",
+    "buyCost": {"GOLD": 1},
+    "playCost": {"FOOD": 1},
+    "type": "Unit",
+    "description": "+1 Кража, Путешественник",
+    "color": "#1a0d1a",
+    "traveler": true,
+    "supply": 1,
+    "effects": [
+      {"type": "ADD", "resource": "THEFT", "amount": 1}
+    ]
+  },
+  {
+    "id": "Swashbuckler",
+    "name": "Головорез",
+    "rank": 1,
+    "cardClass": "Infantry",
+    "subclass": "Mercenary",
+    "buyCost": {"GOLD": 1},
+    "playCost": {"GOLD": 1},
+    "type": "Unit",
+    "description": "+2 Атаки, Наёмник",
+    "color": "#1a0000",
+    "mercenary": true,
+    "effects": [
+      {"type": "ADD", "resource": "ATTACK", "amount": 2}
+    ]
+  },
+  {
+    "id": "Knecht",
+    "name": "Кнехт",
+    "rank": 3,
+    "cardClass": "Infantry",
+    "subclass": "Mercenary",
+    "buyCost": {"GOLD": 3},
+    "playCost": {"GOLD": 2},
+    "type": "Unit",
+    "description": "+4 Атаки, Наёмник",
+    "color": "#1a0000",
+    "mercenary": true,
+    "effects": [
+      {"type": "ADD", "resource": "ATTACK", "amount": 4}
+    ]
+  },
+  {
+    "id": "Horde",
+    "name": "Орда",
+    "rank": 4,
+    "cardClass": "Infantry",
+    "subclass": "Mercenary",
+    "buyCost": {"GOLD": 6},
+    "playCost": {"GOLD": 1},
+    "type": "Unit",
+    "description": "+1 Атака, Рост, Наёмник",
+    "color": "#1a0000",
+    "mercenary": true,
+    "growth": true,
+    "effects": [
+      {"type": "ADD", "resource": "ATTACK", "amount": 1}
+    ]
+  },
+  {
+    "id": "BigBoy",
+    "name": "Верзила",
+    "rank": 4,
+    "cardClass": "Cavalry",
+    "subclass": "Criminal",
+    "buyCost": {"GOLD": 10},
+    "playCost": {"FOOD": 1},
+    "type": "Unit",
+    "description": "+1 Атака, Рост",
+    "color": "#0d0d1a",
+    "growth": true,
+    "effects": [
+      {"type": "ADD", "resource": "ATTACK", "amount": 1}
+    ]
+  },
+  {
+    "id": "Caravan",
+    "name": "Караван",
+    "rank": 0,
+    "cardClass": "Civilian",
+    "subclass": "-",
+    "buyCost": {},
+    "playCost": {"LABOR": 1},
+    "type": "Unit",
+    "description": "+2 Золота, Путешественник",
+    "color": "#1a1a00",
+    "traveler": true,
+    "supply": 1,
+    "effects": [
+      {"type": "ADD", "resource": "GOLD", "amount": 2}
+    ]
+  },
+  {
+    "id": "Adventurer",
+    "name": "Авантюрист",
+    "rank": 0,
+    "cardClass": "-",
+    "subclass": "Mercenary",
+    "buyCost": {},
+    "playCost": {"GOLD": 1},
+    "type": "Unit",
+    "description": "+2 Атаки, Путешественник",
+    "color": "#1a0000",
+    "traveler": true,
+    "mercenary": true,
+    "supply": 1,
     "effects": [
       {"type": "ADD", "resource": "ATTACK", "amount": 2}
     ]

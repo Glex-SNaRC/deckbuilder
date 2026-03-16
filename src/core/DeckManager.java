@@ -10,10 +10,11 @@ import model.WinCondition;
 import model.WinScenario;
 import zones.*;
 
+import java.util.Map;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Coordinates the game: bridges {@link TurnManager} (player turns)
@@ -70,6 +71,7 @@ public class DeckManager {
 
         this.turnManager = new TurnManager(human, logger);
         this.turnManager.setShop(shop);
+        this.turnManager.setCardLibrary(library);
     }
 
     /** Convenience accessor for the current player. */
@@ -137,6 +139,7 @@ public class DeckManager {
         Map<ResourceType, Integer> before = GameLogger.snapshotPool(current().getPool());
         boolean played = current().playCard(card);
         if (played) {
+            routeTraveler(current());
             turnManager.distributeVulnerabilityTags(card, current());
             String delta = GameLogger.poolDelta(before, current().getPool());
             String msg = current().getDisplayName() + ": сыграна \"" + card.getName() + "\"";
@@ -150,6 +153,7 @@ public class DeckManager {
         Map<ResourceType, Integer> before = GameLogger.snapshotPool(current().getPool());
         boolean played = current().playCardWithBatches(card, batches);
         if (played) {
+            routeTraveler(current());
             turnManager.distributeVulnerabilityTags(card, current());
             String delta = GameLogger.poolDelta(before, current().getPool());
             String msg = current().getDisplayName() + ": сыграна \"" + card.getName() + "\"";
@@ -160,6 +164,25 @@ public class DeckManager {
     }
 
     public List<Card> playSelected()      { return current().playSelected(); }
+
+    // ── Traveler ────────────────────────────────────────────────────────────
+
+    /** Route a traveler card to a random opponent's discard pile. */
+    private void routeTraveler(PseudoPlayer source) {
+        Card traveler = source.consumeLastTraveler();
+        if (traveler == null) return;
+        List<PseudoPlayer> others = new java.util.ArrayList<>();
+        for (PseudoPlayer p : turnManager.getPlayers()) {
+            if (p != source && !p.isEliminated()) others.add(p);
+        }
+        if (!others.isEmpty()) {
+            PseudoPlayer target = others.get(new java.util.Random().nextInt(others.size()));
+            target.getDiscardPile().discard(traveler);
+            logger.log("\"" + traveler.getName() + "\" уходит к " + target.getDisplayName());
+        } else {
+            source.getDiscardPile().discard(traveler);
+        }
+    }
 
     // ── Discard ───────────────────────────────────────────────────────────────
 
@@ -205,16 +228,17 @@ public class DeckManager {
     // ── Lands ─────────────────────────────────────────────────────────────────
 
     /**
-     * Pick 2 different random land types and return fresh Card instances to offer.
-     * Returns empty list if fewer than 2 land templates are loaded.
+     * Pick 3 different random land types and return fresh Card instances to offer.
+     * Returns empty list if fewer than 3 land templates are loaded.
      */
     public List<Card> offerLandCards() {
-        if (landTemplates.size() < 2) return new ArrayList<>();
+        if (landTemplates.size() < 3) return new ArrayList<>();
         List<CardTemplate> shuffled = new ArrayList<>(landTemplates);
         Collections.shuffle(shuffled);
         List<Card> offer = new ArrayList<>();
         offer.add(shuffled.get(0).toCard(0));
         offer.add(shuffled.get(1).toCard(1));
+        offer.add(shuffled.get(2).toCard(2));
         return offer;
     }
 
@@ -395,7 +419,37 @@ public class DeckManager {
         human.getBuildingDiscardPile().discard(card);
         buildingShop.refillTradingRow();
         logger.log(human.getDisplayName() + ": куплено строение \"" + card.getName() + "\"");
+
+        // On-buy trigger: create a bonus card and add to discard
+        handleOnBuyTrigger(card, human);
+
         return true;
+    }
+
+    /**
+     * If the building template has an onBuyCardId, create that card
+     * and add it to the buyer's discard pile.
+     */
+    private void handleOnBuyTrigger(Card buildingCard, PseudoPlayer buyer) {
+        String baseId = buildingCard.getId();
+        int u = baseId.lastIndexOf('_');
+        if (u > 0) baseId = baseId.substring(0, u);
+        String onBuyCardId = getOnBuyCardId(baseId);
+        if (onBuyCardId == null) return;
+        CardTemplate unitTmpl = cardLibrary.get(onBuyCardId);
+        if (unitTmpl == null) return;
+        Card bonus = unitTmpl.toCard(new java.util.Random().nextInt(1000));
+        buyer.getDiscardPile().discard(bonus);
+        logger.log("\"" + bonus.getName() + "\" добавлен в колоду " + buyer.getDisplayName());
+    }
+
+    /** Map building base IDs to their on-buy card IDs. */
+    private String getOnBuyCardId(String buildingBaseId) {
+        return switch (buildingBaseId) {
+            case "Stable" -> "Caravan";
+            case "Tavern" -> "Adventurer";
+            default -> null;
+        };
     }
 
     /** Activate a building card from the human player's building hand. */

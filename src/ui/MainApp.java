@@ -5,6 +5,8 @@ import core.DeckManager;
 import core.PseudoPlayer;
 import javafx.application.Application;
 import javafx.scene.Scene;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import model.Card;
 import model.CardTemplate;
@@ -29,8 +31,50 @@ import java.util.Map;
  */
 public class MainApp extends Application {
 
+    private StackPane root;
+    private Stage     primaryStage;
+
     @Override
     public void start(Stage stage) throws Exception {
+        this.primaryStage = stage;
+
+        root = new StackPane();
+        Scene scene = new Scene(root, 1120, 760);
+
+        stage.setTitle("Deckbuilder Engine");
+        stage.setScene(scene);
+        stage.setMinWidth(960);
+        stage.setMinHeight(660);
+        stage.setMaximized(true);
+        stage.show();
+
+        showMenu(GameMenuView.MenuMode.START, null);
+    }
+
+    private void showMenu(GameMenuView.MenuMode mode, String message) {
+        root.getChildren().clear();
+        // Reset static UI state from previous game
+        CardAnimator.setGlassPane(null);
+        CardAnimator.registerDiscardTargets(null, null);
+        CardAnimator.registerDrawPile(null);
+
+        GameMenuView menu = new GameMenuView(mode, message, () -> {
+            try {
+                startNewGame();
+            } catch (Exception ex) {
+                ex.printStackTrace();
+            }
+        });
+        root.getChildren().add(menu);
+    }
+
+    private void startNewGame() throws Exception {
+        root.getChildren().clear();
+
+        // 0. Load resource type properties
+        String rtPath = System.getProperty("resource_types.json", "resources/resource_types.json");
+        CardLoader.loadResourceTypes(rtPath);
+
         // 1. Load card library
         String libraryPath = System.getProperty("cards.json", "resources/cards.json");
         Map<String, CardTemplate> library = CardLoader.loadLibrary(libraryPath);
@@ -39,7 +83,7 @@ public class MainApp extends Application {
         String ppPath = System.getProperty("pseudoplayers.json", "resources/pseudoplayers.json");
         Map<String, PseudoPlayerTemplate> ppTemplates = CardLoader.loadPseudoPlayers(ppPath);
 
-        // 3. Create DeckManager — human player is built entirely from the "BasicDeck" template
+        // 3. Create DeckManager
         DeckManager manager = new DeckManager(ppTemplates, library, "BasicDeck");
         manager.getHumanPlayer().initHitPoints(20);
 
@@ -60,7 +104,7 @@ public class MainApp extends Application {
         manager.setupBuildings(buildingShopCards);
 
         // 5c. Setup starting buildings from human player template
-        model.PseudoPlayerTemplate humanTmpl = ppTemplates.get("BasicDeck");
+        PseudoPlayerTemplate humanTmpl = ppTemplates.get("BasicDeck");
         if (humanTmpl.startBuildingRefs != null && !humanTmpl.startBuildingRefs.isEmpty()) {
             List<Card> startBuildings = CardLoader.loadFromRefs(humanTmpl.startBuildingRefs, buildingLibrary);
             manager.getHumanPlayer().setupBuildings(startBuildings);
@@ -74,7 +118,7 @@ public class MainApp extends Application {
             System.err.println("Win scenario not loaded, using default: " + e.getMessage());
         }
 
-        // 7. Load name predictor (pre-built dictionary)
+        // 7. Load name predictor
         try {
             manager.setNamePredictor(util.WordPredictor.loadFromJson("resources/name_predictor.json"));
         } catch (Exception e) {
@@ -90,26 +134,27 @@ public class MainApp extends Application {
         manager.addPlayerById("Gang");
         manager.addPlayerById("SmallTribe");
 
-        // Build scene — glass pane sits on top of the board for card animations
+        // Build board + glass pane
         BoardView board = new BoardView(manager);
-        javafx.scene.layout.Pane glassPane = new javafx.scene.layout.Pane();
+        Pane glassPane = new Pane();
         glassPane.setMouseTransparent(true);
-        javafx.scene.layout.StackPane root = new javafx.scene.layout.StackPane(board, glassPane);
+        root.getChildren().addAll(board, glassPane);
         CardAnimator.setGlassPane(glassPane);
         CardTooltip.init(glassPane, manager.getHumanPlayer());
         ResourceFloater.init(glassPane);
-        Scene scene = new Scene(root, 1120, 760);
+        board.setOwnerStage(primaryStage);
 
-        stage.setTitle("Deckbuilder Engine");
-        stage.setScene(scene);
-        stage.setMinWidth(960);
-        stage.setMinHeight(660);
-        stage.setMaximized(true);
-        stage.show();
-        board.setOwnerStage(stage);
+        // Wire victory/defeat callbacks
+        board.setOnVictory(() -> {
+            String msg = manager.getWinMessage();
+            if (msg == null || msg.isEmpty()) msg = "Вы победили!";
+            showMenu(GameMenuView.MenuMode.VICTORY, msg);
+        });
+        board.setOnDefeat(() ->
+            showMenu(GameMenuView.MenuMode.DEFEAT, "Ваше племя было уничтожено!")
+        );
 
         // First turn: draw opening hand + activate lands & free buildings
-        // for every player (human + AI) so AI's first turn isn't wasted
         for (PseudoPlayer p : manager.getTurnManager().getPlayers()) {
             p.drawCards(p.getHandSize());
             p.autoPlayLands();

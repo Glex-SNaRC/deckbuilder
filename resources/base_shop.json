@@ -1,38 +1,16 @@
 [
-    {
-        "id": "Farmer",
-        "count": 4
-    },
-    {
-        "id": "Artisan",
-        "count": 4
-    },
-    {
-        "id": "Spearman",
-        "count": 4
-    },
-    {
-        "id": "Slinger",
-        "count": 4
-    },
-    {
-        "id": "Loogan",
-        "count": 4
-    },
-    {
-        "id": "Thief",
-        "count": 4
-    },
-    {
-        "id": "Horseman",
-        "count": 3
-    },
-    {
-        "id": "Swordsman",
-        "count": 3
-    },
-    {
-        "id": "Archer",
-        "count": 3
-    }
+    { "count": 4,   "id": "Farmer" },
+    { "count": 4,   "id": "Artisan" },
+    { "count": 4,   "id": "Spearman" },
+    { "count": 4,   "id": "Slinger" },
+    { "count": 4,   "id": "Loogan" },
+    { "count": 4,   "id": "Thief" },
+    { "count": 4,   "id": "Horseman" },
+    { "count": 4,   "id": "Swordsman" },
+    { "count": 4,   "id": "Archer" },
+    { "count": 4,   "id": "Wagabond" },
+    { "count": 4,   "id": "Swashbuckler" },
+    { "count": 4,   "id": "Knecht" },
+    { "count": 4,   "id": "Horde" },
+    { "count": 4,   "id": "BigBoy" }
 ]

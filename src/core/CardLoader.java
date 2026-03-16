@@ -6,6 +6,7 @@ import model.Card;
 import model.CardRef;
 import model.CardTemplate;
 import model.PseudoPlayerTemplate;
+import model.ResourceType;
 import model.WinScenario;
 
 import java.io.File;
@@ -28,6 +29,16 @@ import java.util.*;
 public class CardLoader {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
+
+    // ── Resource type loading ────────────────────────────────────────────────
+
+    /**
+     * Load resource type display properties from a JSON file (e.g. resource_types.json).
+     * Must be called before any ResourceType display methods are used.
+     */
+    public static void loadResourceTypes(String path) throws IOException {
+        ResourceType.loadFromJson(path);
+    }
 
     // ── Library + reference loading (preferred) ───────────────────────────────
 

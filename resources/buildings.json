@@ -90,5 +90,134 @@
     "effects": [
       {"type": "ADD", "resource": "DEFENSE", "amount": 1}
     ]
+  },
+  {
+    "id": "Barracks",
+    "name": "Казарки",
+    "type": "Building",
+    "rank": 2,
+    "description": "+1 Атака за каждого Пехотинца в этом ходу",
+    "color": "#3A2A5A",
+    "buyCost": {"LABOR": 6},
+    "landBuyCost": {"any": 2},
+    "playCost": {"FOOD": 2},
+    "effects": [
+      {"type": "UNIT_BONUS", "matchField": "cardClass", "matchValue": "Infantry", "resource": "ATTACK", "amount": 1}
+    ]
+  },
+  {
+    "id": "ArcheryRange",
+    "name": "Стрельбище",
+    "type": "Building",
+    "rank": 2,
+    "description": "+1 Атака за каждого Стрелка в этом ходу",
+    "color": "#3A2A5A",
+    "buyCost": {"LABOR": 6},
+    "landBuyCost": {"any": 2},
+    "playCost": {"LABOR": 1},
+    "effects": [
+      {"type": "UNIT_BONUS", "matchField": "cardClass", "matchValue": "Archery", "resource": "ATTACK", "amount": 1}
+    ]
+  },
+  {
+    "id": "Stadium",
+    "name": "Ристалище",
+    "type": "Building",
+    "rank": 2,
+    "description": "+2 Атаки за каждого Кавалериста в этом ходу",
+    "color": "#3A2A5A",
+    "buyCost": {"LABOR": 6},
+    "landBuyCost": {"any": 3},
+    "playCost": {"LABOR": 1},
+    "effects": [
+      {"type": "UNIT_BONUS", "matchField": "cardClass", "matchValue": "Cavalry", "resource": "ATTACK", "amount": 2}
+    ]
+  },
+  {
+    "id": "TrainingGround",
+    "name": "Поле для тренировок",
+    "type": "Building",
+    "rank": 2,
+    "description": "+1 Атака за каждого Лёгкого юнита в этом ходу",
+    "color": "#3A2A5A",
+    "buyCost": {"LABOR": 3},
+    "landBuyCost": {"any": 3},
+    "playCost": {"FOOD": 3},
+    "effects": [
+      {"type": "UNIT_BONUS", "matchField": "subclass", "matchValue": "Light", "resource": "ATTACK", "amount": 1}
+    ]
+  },
+  {
+    "id": "Armoury",
+    "name": "Оружейная",
+    "type": "Building",
+    "rank": 2,
+    "description": "+2 Атаки за каждого Тяжёлого юнита в этом ходу",
+    "color": "#3A2A5A",
+    "buyCost": {"LABOR": 6},
+    "landBuyCost": {"any": 2},
+    "playCost": {"LABOR": 2},
+    "effects": [
+      {"type": "UNIT_BONUS", "matchField": "subclass", "matchValue": "Heavy", "resource": "ATTACK", "amount": 2}
+    ]
+  },
+  {
+    "id": "Weaponsmith",
+    "name": "Кузница",
+    "type": "Building",
+    "rank": 2,
+    "description": "Следующий боец получит постоянный +1 Атака",
+    "color": "#3A2A5A",
+    "buyCost": {"LABOR": 6},
+    "landBuyCost": {"any": 3},
+    "playCost": {"LABOR": 2},
+    "effects": [
+      {"type": "WEAPONSMITH"}
+    ]
+  },
+  {
+    "id": "Stable",
+    "name": "Конюшни",
+    "type": "Building",
+    "rank": 2,
+    "description": "+1 Запас Путешественникам; при покупке: +Караван",
+    "color": "#3A2A5A",
+    "buyCost": {"LABOR": 6},
+    "landBuyCost": {"any": 2},
+    "playCost": {"GOLD": 1},
+    "onBuyCardId": "Caravan",
+    "effects": [
+      {"type": "TRAVELER_SUPPLY"}
+    ]
+  },
+  {
+    "id": "Tavern",
+    "name": "Таверна",
+    "type": "Building",
+    "rank": 2,
+    "description": "+1 Золото за Путешественника; при покупке: +Авантюрист",
+    "color": "#3A2A5A",
+    "buyCost": {"LABOR": 6},
+    "landBuyCost": {"any": 1},
+    "playCost": {"FOOD": 2},
+    "onBuyCardId": "Adventurer",
+    "effects": [
+      {"type": "TRAVELER_COUNT", "resource": "GOLD", "amount": 1}
+    ]
+  },
+  {
+    "id": "Castle",
+    "name": "Замок",
+    "type": "Building",
+    "rank": 3,
+    "description": "+2 Защита, +1 Контроль",
+    "color": "#3A2A5A",
+    "buyCost": {"LABOR": 10},
+    "landBuyCost": {"any": 3},
+    "playCost": {},
+    "effects": [
+      {"type": "ADD", "resource": "DEFENSE", "amount": 2},
+      {"type": "ADD", "resource": "CONTROL", "amount": 1}
+    ]
   }
 ]

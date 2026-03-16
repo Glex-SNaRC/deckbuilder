@@ -5,7 +5,7 @@ import javafx.collections.ObservableList;
 import model.ResourcePool;
 import model.ResourceType;
 
-import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.StringJoiner;
 
@@ -33,7 +33,7 @@ public class GameLogger {
     // ── Static pool-delta helpers (used by DeckManager and TurnManager) ────────
 
     public static Map<ResourceType, Integer> snapshotPool(ResourcePool pool) {
-        EnumMap<ResourceType, Integer> snap = new EnumMap<>(ResourceType.class);
+        LinkedHashMap<ResourceType, Integer> snap = new LinkedHashMap<>();
         for (ResourceType rt : ResourceType.values()) {
             snap.put(rt, pool.get(rt));
         }

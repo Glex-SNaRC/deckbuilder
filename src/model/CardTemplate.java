@@ -7,8 +7,12 @@ import model.effect.ClassSynergyEffect;
 import model.effect.ConvertEffect;
 import model.effect.LandSynergyEffect;
 import model.effect.ThresholdEffect;
+import model.effect.TravelerCountEffect;
+import model.effect.TravelerSupplyEffect;
 import model.effect.TribalSynergyEffect;
+import model.effect.UnitBonusEffect;
 import model.effect.UnreliableEffect;
+import model.effect.WeaponsmithEffect;
 
 import java.util.*;
 
@@ -48,6 +52,11 @@ public class CardTemplate {
     public String cardClass;
     public String subclass;
     public String clan;
+    public boolean traveler;
+    public boolean mercenary;
+    public boolean growth;
+    public int    supply    = 0;
+    public String onBuyCardId;
 
     /** Map from ResourceType name (e.g. "FOOD") to amount. Null = free. */
     public Map<String, Integer> buyCost;
@@ -93,7 +102,11 @@ public class CardTemplate {
             cardClass,
             subclass,
             effectiveClan,
-            landBuyCost
+            landBuyCost,
+            traveler,
+            mercenary,
+            growth,
+            supply
         );
     }
 
@@ -101,8 +114,8 @@ public class CardTemplate {
 
     private static Cost parseCost(Map<String, Integer> raw) {
         if (raw == null || raw.isEmpty()) return Cost.free();
-        Map<ResourceType, Integer> map = new EnumMap<>(ResourceType.class);
-        raw.forEach((key, val) -> map.put(ResourceType.valueOf(key.toUpperCase()), val));
+        Map<ResourceType, Integer> map = new LinkedHashMap<>();
+        raw.forEach((key, val) -> map.put(ResourceType.get(key.toUpperCase()), val));
         return new Cost(map);
     }
 
@@ -119,16 +132,16 @@ public class CardTemplate {
         String type = ((String) m.get("type")).toUpperCase();
         switch (type) {
             case "ADD": {
-                ResourceType res = ResourceType.valueOf(
+                ResourceType res = ResourceType.get(
                     ((String) m.get("resource")).toUpperCase());
                 int amount = ((Number) m.get("amount")).intValue();
                 return new AddEffect(res, amount);
             }
             case "CONVERT": {
-                ResourceType from = ResourceType.valueOf(
+                ResourceType from = ResourceType.get(
                     ((String) m.get("from")).toUpperCase());
                 int per = ((Number) m.get("per")).intValue();
-                ResourceType to = ResourceType.valueOf(
+                ResourceType to = ResourceType.get(
                     ((String) m.get("to")).toUpperCase());
                 int produce = ((Number) m.get("produce")).intValue();
                 return new ConvertEffect(from, per, to, produce);
@@ -141,21 +154,21 @@ public class CardTemplate {
             }
             case "CLASS_SYNERGY": {
                 String requiresTag = (String) m.get("requiresTag");
-                ResourceType res = ResourceType.valueOf(
+                ResourceType res = ResourceType.get(
                     ((String) m.get("resource")).toUpperCase());
                 int amount = ((Number) m.get("amount")).intValue();
                 return new ClassSynergyEffect(requiresTag, res, amount);
             }
             case "TRIBAL_SYNERGY": {
                 String mode = (String) m.get("mode");
-                ResourceType res = ResourceType.valueOf(
+                ResourceType res = ResourceType.get(
                     ((String) m.get("resource")).toUpperCase());
                 int amount = ((Number) m.get("amount")).intValue();
                 return new TribalSynergyEffect(mode, res, amount);
             }
             case "THRESHOLD": {
                 int threshold = ((Number) m.get("threshold")).intValue();
-                ResourceType res = ResourceType.valueOf(
+                ResourceType res = ResourceType.get(
                     ((String) m.get("resource")).toUpperCase());
                 int amount = ((Number) m.get("amount")).intValue();
                 return new ThresholdEffect(threshold, res, amount);
@@ -163,10 +176,28 @@ public class CardTemplate {
             case "LAND_SYNERGY": {
                 String landType = (String) m.get("landType");
                 String mode = (String) m.get("mode");
-                ResourceType res = ResourceType.valueOf(
+                ResourceType res = ResourceType.get(
                     ((String) m.get("resource")).toUpperCase());
                 int amount = ((Number) m.get("amount")).intValue();
                 return new LandSynergyEffect(landType, mode, res, amount);
+            }
+            case "UNIT_BONUS": {
+                String matchField = (String) m.get("matchField");
+                String matchValue = (String) m.get("matchValue");
+                ResourceType res = ResourceType.get(
+                    ((String) m.get("resource")).toUpperCase());
+                int amount = ((Number) m.get("amount")).intValue();
+                return new UnitBonusEffect(matchField, matchValue, res, amount);
+            }
+            case "WEAPONSMITH":
+                return new WeaponsmithEffect();
+            case "TRAVELER_SUPPLY":
+                return new TravelerSupplyEffect();
+            case "TRAVELER_COUNT": {
+                ResourceType res = ResourceType.get(
+                    ((String) m.get("resource")).toUpperCase());
+                int amount = ((Number) m.get("amount")).intValue();
+                return new TravelerCountEffect(res, amount);
             }
             default:
                 throw new IllegalArgumentException("Unknown effect type: " + type);

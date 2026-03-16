@@ -23,6 +23,7 @@ public class TurnManager {
     private       Shop               shop;
     private       Shop               buildingShop;
     private       List<CardTemplate> landTemplates = new ArrayList<>();
+    private       Map<String, CardTemplate> cardLibrary;
     private int currentIndex = 0;
 
     /**
@@ -47,6 +48,7 @@ public class TurnManager {
     public void setShop(Shop shop)         { this.shop = shop; }
     public void setBuildingShop(Shop shop) { this.buildingShop = shop; }
     public void setLandTemplates(List<CardTemplate> templates) { this.landTemplates = templates; }
+    public void setCardLibrary(Map<String, CardTemplate> lib) { this.cardLibrary = lib; }
 
     public PseudoPlayer getCurrentPlayer() {
         return players.get(currentIndex);
@@ -63,13 +65,25 @@ public class TurnManager {
         finishTurn(getCurrentPlayer());
         advance();
         while (!getCurrentPlayer().isHuman()) {
+            if (allEliminated()) break;
             logger.log("── Ход игрока: " + getCurrentPlayer().getTurnLabel() + " ──");
             playAiTurn(getCurrentPlayer());
             finishTurn(getCurrentPlayer());
             advance();
+            // If the human was eliminated during AI turns, stop the loop
+            if (isHumanEliminated()) break;
         }
-        getCurrentPlayer().clearLastPlayedCards();
-        logger.log("── Ваш ход ──");
+        if (!getCurrentPlayer().isEliminated()) {
+            getCurrentPlayer().clearLastPlayedCards();
+        }
+        if (getCurrentPlayer().isHuman() && !getCurrentPlayer().isEliminated()) {
+            logger.log("── Ваш ход ──");
+        }
+    }
+
+    /** Check if the human player has been eliminated. */
+    public boolean isHumanEliminated() {
+        return players.stream().anyMatch(p -> p.isHuman() && p.isEliminated());
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
@@ -79,12 +93,14 @@ public class TurnManager {
      *  Vassals pay tribute before the pool is reset. */
     private void finishTurn(PseudoPlayer p) {
         int leftoverAttack = p.getPool().get(ResourceType.ATTACK);
-        p.discardHand();
+        List<Card> mercenaries = p.discardHand();
+        returnMercenariesToShop(mercenaries);
         p.discardLandHand();
         p.discardBuildingHand();
         if (p.isVassal()) p.payTribute();
         p.resetPool();
         p.getVulnerabilityTags().clear();
+        p.clearTurnBuffs();
         if (!p.isCanAttack() && leftoverAttack > 0)
             p.getPool().add(ResourceType.DEFENSE, leftoverAttack);
         p.drawCards(p.getHandSize());
@@ -107,6 +123,7 @@ public class TurnManager {
             for (Card card : new ArrayList<>(ai.getHand().getCards())) {
                 java.util.Map<ResourceType, Integer> before = GameLogger.snapshotPool(ai.getPool());
                 if (ai.playCard(card)) {
+                    routeTraveler(ai);
                     distributeVulnerabilityTags(card, ai);
                     String delta = GameLogger.poolDelta(before, ai.getPool());
                     String msg = ai.getDisplayName() + ": сыграна \"" + card.getName() + "\"";
@@ -199,6 +216,7 @@ public class TurnManager {
                 ai.getBuildingDiscardPile().discard(b);
                 buildingShop.refillTradingRow();
                 logger.log(ai.getDisplayName() + ": куплено строение \"" + b.getName() + "\"");
+                handleAiOnBuyTrigger(b, ai);
                 break; // one building per turn
             }
         }
@@ -334,12 +352,50 @@ public class TurnManager {
         return players.stream().allMatch(PseudoPlayer::isEliminated);
     }
 
+    // ── Mercenary / Traveler helpers ─────────────────────────────────────────
+
+    /** Return mercenary cards to shop as fresh copies from the card library. */
+    private void returnMercenariesToShop(List<Card> mercenaries) {
+        if (mercenaries.isEmpty() || shop == null) return;
+        for (Card merc : mercenaries) {
+            String baseId = merc.getId();
+            int lastUnderscore = baseId.lastIndexOf('_');
+            if (lastUnderscore > 0) baseId = baseId.substring(0, lastUnderscore);
+            CardTemplate tmpl = cardLibrary != null ? cardLibrary.get(baseId) : null;
+            if (tmpl != null) {
+                Card fresh = tmpl.toCard(new java.util.Random().nextInt(1000));
+                shop.getShopDeck().add(fresh);
+            } else {
+                shop.getShopDeck().add(merc);
+            }
+            shop.refillTradingRow();
+            logger.log("\"" + merc.getName() + "\" вернулся в магазин");
+        }
+    }
+
+    /** Route a traveler card to a random opponent's discard pile. */
+    private void routeTraveler(PseudoPlayer source) {
+        Card trav = source.consumeLastTraveler();
+        if (trav == null) return;
+        List<PseudoPlayer> others = new ArrayList<>();
+        for (PseudoPlayer p : players) {
+            if (p != source && !p.isEliminated()) others.add(p);
+        }
+        if (!others.isEmpty()) {
+            PseudoPlayer target = others.get(new java.util.Random().nextInt(others.size()));
+            target.getDiscardPile().discard(trav);
+            logger.log("\"" + trav.getName() + "\" уходит к " + target.getDisplayName());
+        } else {
+            source.getDiscardPile().discard(trav);
+        }
+    }
+
     // ── Callback helper ──────────────────────────────────────────────────────
 
     private void fireHumanCallback(PseudoPlayer source,
                                    Map<ResourceType, Integer> before,
                                    model.ResourcePool afterPool) {
-        java.util.EnumMap<ResourceType, Integer> delta = new java.util.EnumMap<>(ResourceType.class);
+        java.util.LinkedHashMap<ResourceType, Integer> delta = new java.util.LinkedHashMap<>();
         for (ResourceType rt : ResourceType.values()) {
             int diff = afterPool.get(rt) - before.getOrDefault(rt, 0);
             if (diff != 0) delta.put(rt, diff);
@@ -347,6 +403,25 @@ public class TurnManager {
         if (!delta.isEmpty()) {
             humanResourceCallback.accept(source, delta);
         }
+    }
+
+    // ── On-buy trigger for AI building purchase ────────────────────────────────
+
+    private void handleAiOnBuyTrigger(Card buildingCard, PseudoPlayer buyer) {
+        String baseId = buildingCard.getId();
+        int u = baseId.lastIndexOf('_');
+        if (u > 0) baseId = baseId.substring(0, u);
+        String onBuyCardId = switch (baseId) {
+            case "Stable" -> "Caravan";
+            case "Tavern" -> "Adventurer";
+            default -> null;
+        };
+        if (onBuyCardId == null || cardLibrary == null) return;
+        CardTemplate tmpl = cardLibrary.get(onBuyCardId);
+        if (tmpl == null) return;
+        Card bonus = tmpl.toCard(new java.util.Random().nextInt(1000));
+        buyer.getDiscardPile().discard(bonus);
+        logger.log("\"" + bonus.getName() + "\" добавлен в колоду " + buyer.getDisplayName());
     }
 
     // ── Land helpers for AI building purchase ─────────────────────────────────

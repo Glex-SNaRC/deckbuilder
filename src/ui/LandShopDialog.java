@@ -20,7 +20,7 @@ import java.util.function.Consumer;
 /**
  * Modal dialog for purchasing a land card.
  *
- * Shows 2 randomly offered land cards. The player clicks one to buy it
+ * Shows 3 randomly offered land cards. The player clicks one to buy it
  * (spending ATTACK equal to the current land purchase cost) or clicks
  * Cancel to close without buying.
  *

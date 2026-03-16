@@ -5,8 +5,10 @@ import model.Cost;
 import model.PlayContext;
 import model.ResourcePool;
 import model.ResourceType;
+import model.effect.AddEffect;
 import model.effect.CardEffect;
 import model.effect.ConvertEffect;
+import model.effect.UnitBonusEffect;
 import zones.*;
 
 import java.util.ArrayList;
@@ -93,6 +95,13 @@ public class PseudoPlayer {
     private final List<Runnable> hitPointsListeners  = new ArrayList<>();
     private final List<Runnable> lastPlayedListeners  = new ArrayList<>();
 
+    /** Last traveler card played (awaiting routing by DeckManager/TurnManager). */
+    private Card lastTravelerCard = null;
+
+    // ── Turn-wide buffs ────────────────────────────────────────────────────────
+    private boolean weaponsmithBuffActive = false;
+    private final List<UnitBonusEffect> unitBonusBuffs = new ArrayList<>();
+
     /** Procedurally generated unique name (e.g. from WordPredictor). */
     private String uniqueName;
 
@@ -173,12 +182,15 @@ public class PseudoPlayer {
             }
         }
         lastPlayedCards.add(card);
-        PlayContext ctx = new PlayContext(pool, card, vulnerabilityTags, lastPlayedCards, tradingRow, landHand);
+        PlayContext ctx = new PlayContext(pool, card, vulnerabilityTags, lastPlayedCards, tradingRow, landHand, this);
         for (CardEffect effect : card.getEffects()) {
             effect.applyWithContext(ctx);
         }
+        checkUnitBonuses(card);
+        checkWeaponsmithBuff(card);
+        applyGrowth(card);
         hand.remove(card);
-        discardPile.discard(card);
+        routeOrDiscardTraveler(card);
         lastPlayedListeners.forEach(Runnable::run);
         return true;
     }
@@ -198,13 +210,16 @@ public class PseudoPlayer {
             }
         }
         lastPlayedCards.add(card);
-        PlayContext ctx = new PlayContext(pool, card, vulnerabilityTags, lastPlayedCards, tradingRow, landHand);
+        PlayContext ctx = new PlayContext(pool, card, vulnerabilityTags, lastPlayedCards, tradingRow, landHand, this);
         for (CardEffect effect : card.getEffects()) {
             if (effect instanceof ConvertEffect ce) ce.applyBatches(pool, batches);
             else effect.applyWithContext(ctx);
         }
+        checkUnitBonuses(card);
+        checkWeaponsmithBuff(card);
+        applyGrowth(card);
         hand.remove(card);
-        discardPile.discard(card);
+        routeOrDiscardTraveler(card);
         lastPlayedListeners.forEach(Runnable::run);
         return true;
     }
@@ -224,6 +239,92 @@ public class PseudoPlayer {
         return played;
     }
 
+    // ── Growth ────────────────────────────────────────────────────────────────
+
+    /** If card has Growth keyword, permanently increase its first AddEffect amount
+     *  and its playCost by 1 in each resource (or FOOD if free). */
+    private void applyGrowth(Card card) {
+        if (!card.isGrowth()) return;
+        for (CardEffect effect : card.getEffects()) {
+            if (effect instanceof model.effect.AddEffect ae) {
+                ae.incrementAmount(1);
+                break;
+            }
+        }
+        java.util.Map<ResourceType, Integer> oldCost = card.getPlayCost().getAmounts();
+        java.util.LinkedHashMap<ResourceType, Integer> newCostMap = new java.util.LinkedHashMap<>();
+        if (oldCost.isEmpty()) {
+            newCostMap.put(ResourceType.FOOD, 1);
+        } else {
+            for (var entry : oldCost.entrySet()) {
+                newCostMap.put(entry.getKey(), entry.getValue() + 1);
+            }
+        }
+        card.setPlayCost(new Cost(newCostMap));
+    }
+
+    // ── Traveler (supply counter) ─────────────────────────────────────────────
+
+    /**
+     * Handle traveler supply: decrement supply, if 0 → stage for routing,
+     * otherwise discard normally.
+     */
+    private void routeOrDiscardTraveler(Card card) {
+        if (card.isTraveler()) {
+            card.setSupply(card.getSupply() - 1);
+            if (card.getSupply() <= 0) {
+                card.setSupply(1); // reset for next owner
+                lastTravelerCard = card;
+            } else {
+                discardPile.discard(card);
+            }
+        } else {
+            discardPile.discard(card);
+        }
+    }
+
+    /** Consume and return the last traveler card played (for routing by caller), or null. */
+    public Card consumeLastTraveler() {
+        Card c = lastTravelerCard;
+        lastTravelerCard = null;
+        return c;
+    }
+
+    // ── Turn-wide buff checks ─────────────────────────────────────────────────
+
+    /** Apply active UnitBonusEffect buffs for a card just played. */
+    private void checkUnitBonuses(Card card) {
+        for (UnitBonusEffect buff : unitBonusBuffs) {
+            if (buff.matches(card)) {
+                pool.add(buff.getResource(), buff.getAmount());
+            }
+        }
+    }
+
+    /** If weaponsmith buff active, permanently upgrade the next attack card. */
+    private void checkWeaponsmithBuff(Card card) {
+        if (!weaponsmithBuffActive) return;
+        if (card.isWeaponUpgraded()) return;
+        for (CardEffect effect : card.getEffects()) {
+            if (effect instanceof AddEffect ae && ae.getResource() == ResourceType.ATTACK) {
+                ae.incrementAmount(1);
+                card.setWeaponUpgraded(true);
+                weaponsmithBuffActive = false;
+                return;
+            }
+        }
+    }
+
+    public boolean isWeaponsmithBuffActive()         { return weaponsmithBuffActive; }
+    public void    setWeaponsmithBuffActive(boolean v) { this.weaponsmithBuffActive = v; }
+    public void    addUnitBonusBuff(UnitBonusEffect buff) { unitBonusBuffs.add(buff); }
+
+    /** Clear all turn-wide buffs (call at end of turn). */
+    public void clearTurnBuffs() {
+        unitBonusBuffs.clear();
+        weaponsmithBuffActive = false;
+    }
+
     // ── Discard ───────────────────────────────────────────────────────────────
 
     public List<Card> discardSelected() {
@@ -232,11 +333,21 @@ public class PseudoPlayer {
         return taken;
     }
 
-    public void discardHand() {
+    /**
+     * Discard all remaining hand cards. Mercenary cards are NOT discarded;
+     * they are returned in the list for the caller to route back to the shop.
+     */
+    public List<Card> discardHand() {
+        List<Card> mercenaries = new ArrayList<>();
         new ArrayList<>(hand.getCards()).forEach(card -> {
             hand.remove(card);
-            discardPile.discard(card);
+            if (card.isMercenary()) {
+                mercenaries.add(card);
+            } else {
+                discardPile.discard(card);
+            }
         });
+        return mercenaries;
     }
 
     // ── Exile ─────────────────────────────────────────────────────────────────
@@ -383,11 +494,11 @@ public class PseudoPlayer {
 
             card.setActivated(true);
 
-            java.util.EnumMap<ResourceType, Integer> before = new java.util.EnumMap<>(ResourceType.class);
+            java.util.LinkedHashMap<ResourceType, Integer> before = new java.util.LinkedHashMap<>();
             for (ResourceType rt : ResourceType.values()) before.put(rt, pool.get(rt));
 
             List<Card> landsBefore = new ArrayList<>(landHand.getCards());
-            PlayContext ctx = new PlayContext(pool, card, vulnerabilityTags, lastPlayedCards, tradingRow, landHand);
+            PlayContext ctx = new PlayContext(pool, card, vulnerabilityTags, lastPlayedCards, tradingRow, landHand, this);
             for (CardEffect effect : card.getEffects()) {
                 effect.applyWithContext(ctx);
             }
@@ -398,7 +509,7 @@ public class PseudoPlayer {
             }
 
             // Store resource delta for UI floating text
-            java.util.EnumMap<ResourceType, Integer> delta = new java.util.EnumMap<>(ResourceType.class);
+            java.util.LinkedHashMap<ResourceType, Integer> delta = new java.util.LinkedHashMap<>();
             for (ResourceType rt : ResourceType.values()) {
                 int diff = pool.get(rt) - before.get(rt);
                 if (diff != 0) delta.put(rt, diff);
@@ -423,7 +534,7 @@ public class PseudoPlayer {
         if (!pool.canAfford(card.getPlayCost())) return false;
         pool.deduct(card.getPlayCost());
         List<Card> landsBefore = new ArrayList<>(landHand.getCards());
-        PlayContext ctx = new PlayContext(pool, card, vulnerabilityTags, lastPlayedCards, tradingRow, landHand);
+        PlayContext ctx = new PlayContext(pool, card, vulnerabilityTags, lastPlayedCards, tradingRow, landHand, this);
         for (CardEffect effect : card.getEffects()) {
             effect.applyWithContext(ctx);
         }
@@ -507,6 +618,11 @@ public class PseudoPlayer {
     /** Permanently remove this player from the game. */
     public void eliminate() {
         eliminated = true;
+        // Free own vassals — they become independent
+        for (PseudoPlayer v : new ArrayList<>(vassals)) {
+            v.clearSuzerain();
+        }
+        // Detach from own suzerain
         if (suzerain != null) suzerain.getVassals().remove(this);
         suzerain = null;
         isVassal = false;
@@ -518,7 +634,7 @@ public class PseudoPlayer {
      * Call before resetPool() at end of vassal's turn.
      */
     public void payTribute() {
-        if (suzerain == null) return;
+        if (suzerain == null || suzerain.isEliminated()) return;
         for (ResourceType rt : ResourceType.values()) {
             if (!rt.isCanBeTribute()) continue;
             int tribute = pool.get(rt) / 2;

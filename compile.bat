@@ -24,6 +24,10 @@ javac ^
   src\model\effect\TribalSynergyEffect.java ^
   src\model\effect\ThresholdEffect.java ^
   src\model\effect\LandSynergyEffect.java ^
+  src\model\effect\UnitBonusEffect.java ^
+  src\model\effect\WeaponsmithEffect.java ^
+  src\model\effect\TravelerSupplyEffect.java ^
+  src\model\effect\TravelerCountEffect.java ^
   src\model\CardRef.java ^
   src\model\Card.java ^
   src\model\CardTemplate.java ^
@@ -65,6 +69,7 @@ javac ^
   src\ui\TheftDialog.java ^
   src\ui\GiftDialog.java ^
   src\ui\LogView.java ^
+  src\ui\GameMenuView.java ^
   src\ui\BoardView.java ^
   src\ui\MainApp.java
 

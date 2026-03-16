@@ -106,9 +106,9 @@ public class HandView extends ZoneView {
                     Stage owner = (Stage) cv.getScene().getWindow();
                     new ConvertDialog(ce, available, owner, batches -> {
                         Map<ResourceType, Integer> before = GameLogger.snapshotPool(manager.getPool());
-                        CardAnimator.flyToCharacterDiscard(cv);
                         suppressRefresh = true;
                         if (manager.playCardWithBatches(card, batches)) {
+                            CardAnimator.flyToCharacterDiscard(cv);
                             Map<ResourceType, Integer> delta = ResourceFloater.computeDelta(before, manager.getPool());
                             ResourceFloater.floatAbove(cv, delta);
                         }
@@ -117,9 +117,9 @@ public class HandView extends ZoneView {
                     }).show();
                 } else {
                     Map<ResourceType, Integer> before = GameLogger.snapshotPool(manager.getPool());
-                    CardAnimator.flyToCharacterDiscard(cv);
                     suppressRefresh = true;
                     if (manager.playCard(card)) {
+                        CardAnimator.flyToCharacterDiscard(cv);
                         Map<ResourceType, Integer> delta = ResourceFloater.computeDelta(before, manager.getPool());
                         ResourceFloater.floatAbove(cv, delta);
                     }

@@ -44,6 +44,11 @@ public class BoardView extends BorderPane {
     private Stage    ownerStage;
     private Runnable winConditionRefresher = () -> {};
     private HBox     resourcePanel;
+    private Runnable onVictory;
+    private Runnable onDefeat;
+
+    public void setOnVictory(Runnable r) { this.onVictory = r; }
+    public void setOnDefeat(Runnable r)  { this.onDefeat = r; }
 
     public BoardView(DeckManager manager) {
         setStyle("-fx-background-color: #1a1a2e;");
@@ -331,14 +336,25 @@ public class BoardView extends BorderPane {
         // End-turn: animate hand to discard, then run the actual turn logic
         endTurnBtn.setOnAction(e -> {
             endTurnBtn.setDisable(true);
+            landBtn.setDisable(true);
+            expandBtn.setDisable(true);
             hv.animateDiscardAll(() -> {
                 Map<ResourceType, Integer> before = GameLogger.snapshotPool(manager.getPool());
                 manager.endTurn();
+
+                // Check if human was eliminated during AI turns
+                if (manager.getHumanPlayer().isEliminated()) {
+                    if (onDefeat != null) onDefeat.run();
+                    return;
+                }
+
                 Map<ResourceType, Integer> delta = ResourceFloater.computeDelta(before, manager.getPool());
                 if (!delta.isEmpty()) {
                     ResourceFloater.floatAbovePanel(resourcePanel, null, delta);
                 }
                 endTurnBtn.setDisable(false);
+                landBtn.setDisable(false);
+                expandBtn.setDisable(false);
             });
         });
 
@@ -475,27 +491,19 @@ public class BoardView extends BorderPane {
         dialog.show();
     }
 
-    /** Called when a land is purchased — shows which goal was reached. */
+    /** Called when a land is purchased — triggers victory if win condition met. */
     private void checkAndShowConditionMet(DeckManager manager) {
         winConditionRefresher.run();
-        if (manager.checkWin()) {
-            Alert alert = new Alert(Alert.AlertType.INFORMATION);
-            alert.setTitle("Цель достигнута!");
-            alert.setHeaderText(null);
-            alert.setContentText(manager.getWinMessage());
-            alert.showAndWait();
+        if (manager.checkWin() && onVictory != null) {
+            onVictory.run();
         }
     }
 
-    /** Called when vassal status changes — announces overall victory. */
+    /** Called when vassal status changes — triggers victory if win condition met. */
     private void checkAndShowVictory(DeckManager manager) {
         winConditionRefresher.run();
-        if (manager.checkWin()) {
-            Alert alert = new Alert(Alert.AlertType.INFORMATION);
-            alert.setTitle("Победа!");
-            alert.setHeaderText(null);
-            alert.setContentText("Вы победили!");
-            alert.showAndWait();
+        if (manager.checkWin() && onVictory != null) {
+            onVictory.run();
         }
     }
 

@@ -84,21 +84,19 @@ public class CardTooltip {
         }
     }
 
-    // Resource name regex for coloring (Russian declension forms)
-    private static final Map<Pattern, ResourceType> RESOURCE_PATTERNS = new LinkedHashMap<>();
-    static {
-        RESOURCE_PATTERNS.put(Pattern.compile("Еда|Еды|Еду|Едой|Еде"), ResourceType.FOOD);
-        RESOURCE_PATTERNS.put(Pattern.compile("Золото|Золота|Золоту|Золотом|Золоте"), ResourceType.GOLD);
-        RESOURCE_PATTERNS.put(Pattern.compile("Атака|Атаки|Атаку|Атакой|Атаке"), ResourceType.ATTACK);
-        RESOURCE_PATTERNS.put(Pattern.compile("Труд|Труда|Труду|Трудом|Труде"), ResourceType.LABOR);
-        RESOURCE_PATTERNS.put(Pattern.compile("Кража|Кражи|Кражу|Кражей|Краже"), ResourceType.THEFT);
-        RESOURCE_PATTERNS.put(Pattern.compile("Контроль|Контроля|Контролю|Контролем|Контроле"), ResourceType.CONTROL);
-        RESOURCE_PATTERNS.put(Pattern.compile("Защита|Защиты|Защиту|Защитой|Защите"), ResourceType.DEFENSE);
-    }
+    // Resource name regex for coloring (built lazily from ResourceType data)
+    private static Map<Pattern, ResourceType> RESOURCE_PATTERNS;
+    private static Pattern COMBINED_PATTERN;
 
-    // Combined regex for splitting
-    private static final Pattern COMBINED_PATTERN;
-    static {
+    private static void ensurePatterns() {
+        if (RESOURCE_PATTERNS != null) return;
+        RESOURCE_PATTERNS = new LinkedHashMap<>();
+        for (ResourceType rt : ResourceType.values()) {
+            List<String> pats = rt.getPatterns();
+            if (pats != null && !pats.isEmpty()) {
+                RESOURCE_PATTERNS.put(Pattern.compile(String.join("|", pats)), rt);
+            }
+        }
         StringBuilder sb = new StringBuilder("(");
         boolean first = true;
         for (Pattern p : RESOURCE_PATTERNS.keySet()) {
@@ -315,6 +313,7 @@ public class CardTooltip {
             return flow;
         }
 
+        ensurePatterns();
         Matcher matcher = COMBINED_PATTERN.matcher(description);
         int lastEnd = 0;
 
@@ -351,6 +350,7 @@ public class CardTooltip {
     }
 
     private static ResourceType resolveResourceType(String word) {
+        ensurePatterns();
         for (Map.Entry<Pattern, ResourceType> entry : RESOURCE_PATTERNS.entrySet()) {
             if (entry.getKey().matcher(word).matches()) {
                 return entry.getValue();
@@ -362,6 +362,7 @@ public class CardTooltip {
     // ── Resource Info Blocks ────────────────────────────────────────────────
 
     private static Set<ResourceType> collectResourceTypes(Card card) {
+        ensurePatterns();
         Set<ResourceType> types = new LinkedHashSet<>();
         for (CardEffect effect : card.getEffects()) {
             String desc = effect.describe();
@@ -440,6 +441,11 @@ public class CardTooltip {
                 }
             }
         }
+        // Card-level keyword flags
+        if (card.isTraveler())  seenKeys.add("TRAVELER");
+        if (card.isMercenary()) seenKeys.add("MERCENARY");
+        if (card.isGrowth())    seenKeys.add("GROWTH");
+
         if (seenKeys.isEmpty()) return null;
 
         VBox container = new VBox(4);

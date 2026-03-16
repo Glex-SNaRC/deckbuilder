@@ -3,7 +3,7 @@ package model;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableMap;
 
-import java.util.EnumMap;
+import java.util.LinkedHashMap;
 
 /**
  * Holds the player's accumulated resources for the current turn.
@@ -18,7 +18,7 @@ public class ResourcePool {
     private final ObservableMap<ResourceType, Integer> resources;
 
     public ResourcePool() {
-        EnumMap<ResourceType, Integer> map = new EnumMap<>(ResourceType.class);
+        LinkedHashMap<ResourceType, Integer> map = new LinkedHashMap<>();
         for (ResourceType t : ResourceType.values()) map.put(t, 0);
         resources = FXCollections.observableMap(map);
     }
@@ -60,7 +60,7 @@ public class ResourcePool {
     /** Reset per-turn resources to zero; GOLD, LABOR and CONTROL persist between turns. */
     public void reset() {
         for (ResourceType t : ResourceType.values()) {
-            if (t != ResourceType.GOLD && t != ResourceType.LABOR && t != ResourceType.CONTROL) {
+            if (!t.isPersists()) {
                 resources.put(t, 0);
             }
         }
